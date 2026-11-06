@@ -48,8 +48,13 @@ Evidence: [evidence/local/2026-11-07-phase1.md](evidence/local/2026-11-07-phase1
 
 ### Delivered
 - **Owner's notebook edit preserved:** backed up (copy + patch + `refs/backups/owner-notebook-edit-2026-11-07`;
-  patch verified to rebuild the file byte for byte), committed verbatim as `1f9d418`, and kept
-  word for word in the revised notebook.
+  patch verified to rebuild the file byte for byte) and committed verbatim as `1f9d418`. A
+  cell-by-cell diff shows **three** changes: the `df.describe()` comment (kept verbatim), cell 15
+  converted from code to markdown (which makes the notebook runnable; kept, since all prose is in
+  markdown), and execution counts cleared on cells 3 and 5.
+  *Correction:* the `1f9d418` commit message and the Phase 0 summary described only the comment,
+  and wrongly said cells 3 and 5 were re-executed. The commit was not rewritten; this entry and
+  the backup README are the corrected record.
 - **Audit:** original notebook executed against a copy. Profile, provenance, and order, customer,
   product and geographic identity were investigated as hypotheses.
 - **Package `src/ecom_analytics`:** read-only checksum-verified loader, exact fixed-point money,
@@ -67,7 +72,7 @@ Evidence: [evidence/local/2026-11-07-phase1.md](evidence/local/2026-11-07-phase1
 | # | Check | Mode | Result | Evidence |
 |---|-------|------|--------|----------|
 | 1.1 | Original input unchanged | L | ✅ | SHA-256 before/after each step; `test_loading_never_modifies_the_snapshot`; runner check |
-| 1.2 | Notebook executes successfully, start to finish | L | ✅ | `make notebook`: 36 code cells, no errors; `test_notebook_executes` |
+| 1.2 | Notebook executes successfully, start to finish | L | ✅ | `make notebook`: 36 code cells, no errors; `test_notebook_executes`. (The `main` version failed at cell 15 with `SyntaxError`; the owner's version ran) |
 | 1.3 | Revised SQL and Python agree on core reference metrics | L (DuckDB, offline) | ✅ | `tests/test_sql_parity.py`: 8 query checks × (fixture, snapshot) = 16 cases |
 | 1.4 | Recommendations reflect verified findings and limits | L | ✅ | Notebook §8; DATA_AUDIT §8 |
 | 1.5 | Source uncertainty documented, not silently corrected | L | ✅ | DATA_AUDIT §2, §10; contract §3 |

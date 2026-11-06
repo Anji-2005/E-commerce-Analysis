@@ -10,6 +10,11 @@ Metric definitions are in [METRIC_DICTIONARY.md](METRIC_DICTIONARY.md).
 - The original notebook was executed unchanged against a **copy** of the CSV in a scratch
   directory, laid out so its relative `../data/processed/` path pointed at the copy. The real
   file was not reachable from that run.
+- **As committed on `main` (`53e9eb7`) the notebook does not run end to end.** Cells 0–14
+  execute (including cell 9, which overwrites the input), then cell 15 fails with `SyntaxError`:
+  the "Business Recommendations" prose is stored in a *code* cell. The owner's local edit
+  (`1f9d418`) converted that cell to markdown, and with it the notebook runs end to end (cells
+  0–14 execute without errors).
 - All new code reads the snapshot without writing. `load_snapshot()` refuses any file whose
   LF-normalised SHA-256 differs from the contract value, and `make notebook` fails if the
   snapshot's raw bytes change during execution.
@@ -192,7 +197,9 @@ by name, as the original SQL did, would be an assumption the data cannot support
   undercounts orders.
 - Several cells displayed only the last of multiple expressions (e.g. top *and* bottom
   sub-categories), so earlier tables were silently hidden.
-- Prose recommendations were embedded in `print("""…""")` inside code cells.
+- Prose recommendations were embedded in `print("""…""")` inside code cells, and on `main`
+  the final recommendations cell was a code cell that raised `SyntaxError` (fixed by the owner's
+  edit; see §1).
 
 ## 9. Notebook and SQL changes
 
@@ -200,7 +207,7 @@ by name, as the original SQL did, would be an assumption the data cannot support
 |----------|----------|-----|
 | Reusable logic | Inline pandas in notebook cells | `src/ecom_analytics/` (`source`, `metrics`, `baseline`, `offline_sql`), covered by fixture tests |
 | Notebook | Writes its input; prose in code; keys as above | Read-only; markdown prose; validated keys; original vs corrected KPI table; runs start to finish via `make notebook` (36 code cells, byte-stable re-runs) |
-| Owner's edit | Comment on `df.describe()` (commit `1f9d418`) | Kept verbatim in the same position (data overview section) |
+| Owner's edit (`1f9d418`) | (1) comment on `df.describe()`; (2) cell 15 converted from code to markdown, which fixes the `SyntaxError`; (3) execution counts of cells 3 and 5 cleared | (1) kept verbatim; (2) kept: all prose is in markdown cells, and the recommendation text was rewritten from verified findings (the owner's original wording is in git); (3) superseded by re-execution |
 | Charts | 14 charts | All 14 kept, re-keyed (customer id, market/region, country/state, canonical bands) |
 | SQL | 6 queries, name-keyed customers, `discount_bin`, region-only | 2 views + 8 named queries; validated keys; safe division; deterministic ordering; parity-tested offline |
 | Originals | git `53e9eb7` (notebook, SQL), `1f9d418` (owner's notebook edit) | Recoverable from git and from `backups/` (local, untracked) |
