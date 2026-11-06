@@ -49,3 +49,18 @@ Thumbs.db
 
 # --- Local, recoverable backups of owner work (never committed) ---
 backups/
+
+# --- Phase 2: rendered infra, temporary credentials, generated cloud artefacts ---
+build/
+*.p12
+*.pfx
+rsa_key*
+*.pub
+!docs/**/*.pub
+credentials
+credentials.json
+.aws-credentials*
+*.tfstate*
+.sso-cache/
+**/.cache/sso/
+docs/evidence/integration/tmp/

@@ -5,9 +5,12 @@ Standard library only, so it can run before `make setup`.
 
 Design rules (see docs/PROJECT_CONTRACT.md):
   * Never prints secret VALUES - only whether a variable is set.
-  * Never contacts AWS or Snowflake. "set" means configured, NOT verified;
-    cloud connectivity is proven only by integration-mode commands that
-    record evidence under docs/evidence/integration/.
+  * Local mode never contacts AWS or Snowflake.
+  * Integration mode adds READ-ONLY probes (src/ecom_platform/cloud_checks.py):
+    AWS identity, bucket posture, Snowflake key-pair login, roles, warehouse,
+    external stage. They create, change or delete nothing. A probe whose
+    prerequisites are missing reports BLOCKED, which fails integration mode.
+    "set" for a variable means configured, never verified.
 
 Usage:
   python scripts/doctor.py                    # local mode
@@ -47,23 +50,26 @@ LOCK_FILES = (
 # and (when given) at least one name in `any_of` is set.
 ENV_GROUPS = {
     "aws": {
-        "all_of": ["AWS_REGION", "ECOM_S3_BUCKET"],
-        "any_of": ["AWS_PROFILE", "AWS_ACCESS_KEY_ID"],
+        # Runtime profile (pipeline role) + setup-only admin profile; no access keys.
+        "all_of": ["AWS_PROFILE", "AWS_REGION", "ECOM_S3_BUCKET"],
+    },
+    "aws-setup": {
+        "all_of": ["ECOM_AWS_ADMIN_PROFILE", "ECOM_PIPELINE_PRINCIPAL_ARN"],
     },
     "snowflake": {
         "all_of": [
             "SNOWFLAKE_ACCOUNT",
-            "SNOWFLAKE_USER",
-            "SNOWFLAKE_ROLE",
-            "SNOWFLAKE_WAREHOUSE",
-            "SNOWFLAKE_DATABASE",
-            "SNOWFLAKE_STORAGE_INTEGRATION",
+            "SNOWFLAKE_PRIVATE_KEY_PATH",
+            "SNOWFLAKE_PRIVATE_KEY_PASSPHRASE",
+            "ECOM_SNOWFLAKE_EXTERNAL_ID",
+            "ECOM_SNOWFLAKE_CREDIT_QUOTA",
         ],
-        "any_of": ["SNOWFLAKE_PRIVATE_KEY_PATH", "SNOWFLAKE_PASSWORD"],
     },
 }
+LONG_LIVED_KEY_VARS = ("AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY")
+MIN_AWS_CLI = (2, 0)
 
-PASS, WARN, FAIL, INFO = "PASS", "WARN", "FAIL", "INFO"
+PASS, WARN, FAIL, INFO, BLOCKED = "PASS", "WARN", "FAIL", "INFO", "BLOCKED"
 
 
 @dataclass
@@ -268,8 +274,51 @@ def check_env_groups(env: dict[str, str], required: bool) -> list[Check]:
     return checks
 
 
+def check_long_lived_keys(env: dict[str, str]) -> Check:
+    present = [k for k in LONG_LIVED_KEY_VARS if env.get(k)]
+    if present:
+        return Check(
+            "aws-keys",
+            WARN,
+            "long-lived key variables set: "
+            + ", ".join(present)
+            + " - prefer AWS_PROFILE (SSO / assumed role)",
+        )
+    return Check("aws-keys", PASS, "no long-lived AWS key variables set")
+
+
+def check_aws_cli(required: bool) -> Check:
+    code, out = run(["aws", "--version"])
+    m = re.search(r"aws-cli/(\d+)\.(\d+)\.(\d+)", out)
+    if code != 0 or not m:
+        return Check(
+            "aws-cli", FAIL if required else WARN, "AWS CLI v2 not found (needed for aws-apply)"
+        )
+    version = tuple(int(x) for x in m.groups())
+    ok = version[:2] >= MIN_AWS_CLI
+    return Check("aws-cli", PASS if ok else FAIL, f"aws-cli {'.'.join(map(str, version))}")
+
+
+def integration_checks(root: Path) -> list[Check]:
+    """Read-only cloud probes from the core environment (src/ecom_platform)."""
+    src = str(root / "src")
+    if src not in sys.path:
+        sys.path.insert(0, src)
+    try:
+        from ecom_platform import cloud_checks
+        from ecom_platform.config import Settings, load_env
+    except ImportError as exc:
+        return [
+            Check("cloud-probes", FAIL, f"core environment missing ({exc.name}); run `make setup`")
+        ]
+    env = load_env(root / ".env")
+    probes = cloud_checks.run(Settings.from_env(env), env.get("SNOWFLAKE_PRIVATE_KEY_PASSPHRASE"))
+    return [Check(c.name, c.status, c.detail) for c in probes]
+
+
 def collect(mode: str, root: Path = REPO_ROOT) -> list[Check]:
     integration = mode == "integration"
+    env = effective_env(root / ".env")
     checks = [
         check_uv(),
         check_lock_files(root),
@@ -278,15 +327,19 @@ def collect(mode: str, root: Path = REPO_ROOT) -> list[Check]:
         check_java(),
         check_source_snapshot(root),
         check_secret_hygiene(root),
+        check_long_lived_keys(env),
+        check_aws_cli(required=integration),
     ]
     checks += check_docker(required=integration)
-    checks += check_env_groups(effective_env(root / ".env"), required=integration)
+    checks += check_env_groups(env, required=integration)
     if integration:
+        checks += integration_checks(root)
         checks.append(
             Check(
                 "power-bi",
                 INFO,
-                "Power BI Desktop runs on Windows only; verify manually per docs/ARCHITECTURE.md",
+                "Power BI Desktop runs on Windows only; verified manually in Phase 8 "
+                "(docs/SETUP.md)",
             )
         )
     return checks
@@ -299,15 +352,21 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     checks = collect(args.mode)
-    failed = [c for c in checks if c.status == FAIL]
+    bad = {FAIL, BLOCKED} if args.mode == "integration" else {FAIL}
+    failed = [c for c in checks if c.status in bad]
     if args.json:
         payload = {"mode": args.mode, "ok": not failed, "checks": [asdict(c) for c in checks]}
         print(json.dumps(payload, indent=2))
     else:
-        print(f"doctor ({args.mode} mode) - configuration checks only; no cloud calls are made\n")
+        scope = (
+            "read-only cloud probes included"
+            if args.mode == "integration"
+            else "local checks only; no cloud calls are made"
+        )
+        print(f"doctor ({args.mode} mode) - {scope}\n")
         for c in checks:
             print(f"  [{c.status}] {c.name:<16} {c.detail}")
-        print(f"\n{'OK' if not failed else f'{len(failed)} required check(s) failed'}")
+        print(f"\n{'OK' if not failed else f'{len(failed)} required check(s) failed or blocked'}")
     return 1 if failed else 0
 
 

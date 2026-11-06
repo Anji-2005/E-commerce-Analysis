@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import importlib.util
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -61,35 +62,53 @@ def test_missing_dotenv_is_fine(tmp_path):
 
 def test_env_group_reports_names_never_values():
     canary = "canary-value-123"
-    env = {"SNOWFLAKE_ACCOUNT": canary, "SNOWFLAKE_PASSWORD": canary}
+    env = {"SNOWFLAKE_ACCOUNT": canary, "SNOWFLAKE_PRIVATE_KEY_PASSPHRASE": canary}
     ok, detail = doctor.evaluate_env_group(env, doctor.ENV_GROUPS["snowflake"])
     assert not ok
-    assert "SNOWFLAKE_USER" in detail
+    assert "SNOWFLAKE_PRIVATE_KEY_PATH" in detail
     assert canary not in detail
 
 
-def test_env_group_passes_with_any_of_alternative():
+def test_aws_group_requires_a_profile_not_access_keys():
     env = {"AWS_REGION": "eu-west-2", "ECOM_S3_BUCKET": "b", "AWS_ACCESS_KEY_ID": "AKIA..."}
     ok, detail = doctor.evaluate_env_group(env, doctor.ENV_GROUPS["aws"])
-    assert ok
-    assert "NOT verified" in detail
-
-
-def test_env_group_requires_one_auth_method():
-    env = {"AWS_REGION": "eu-west-2", "ECOM_S3_BUCKET": "b"}
+    assert not ok and "AWS_PROFILE" in detail
+    env["AWS_PROFILE"] = "ecom-pipeline"
     ok, detail = doctor.evaluate_env_group(env, doctor.ENV_GROUPS["aws"])
-    assert not ok
-    assert "AWS_PROFILE | AWS_ACCESS_KEY_ID" in detail
+    assert ok and "NOT verified" in detail
+
+
+def test_any_of_semantics_still_supported():
+    spec = {"all_of": ["A"], "any_of": ["B", "C"]}
+    assert doctor.evaluate_env_group({"A": "1", "C": "1"}, spec)[0]
+    ok, detail = doctor.evaluate_env_group({"A": "1"}, spec)
+    assert not ok and "B | C" in detail
+
+
+def test_long_lived_keys_are_flagged():
+    assert doctor.check_long_lived_keys({"AWS_SECRET_ACCESS_KEY": "x"}).status == doctor.WARN
+    assert doctor.check_long_lived_keys({}).status == doctor.PASS
 
 
 def test_integration_mode_never_prints_secret_values(tmp_path, monkeypatch, capsys):
+    # Hermetic: an isolated root with no .env, so no real credentials are ever picked up
+    # and no cloud call can happen; the probes must report BLOCKED.
+    (tmp_path / "src").symlink_to(REPO_ROOT / "src")
+    for name in list(os.environ):
+        if name.startswith(("AWS_", "SNOWFLAKE_", "ECOM_")):
+            monkeypatch.delenv(name, raising=False)
     canary = "canary-do-not-print-9f8e7d"
-    for name in ("SNOWFLAKE_PASSWORD", "AWS_ACCESS_KEY_ID", "SNOWFLAKE_ACCOUNT"):
+    for name in ("SNOWFLAKE_PRIVATE_KEY_PASSPHRASE", "AWS_SECRET_ACCESS_KEY", "SNOWFLAKE_ACCOUNT"):
         monkeypatch.setenv(name, canary)
-    doctor.main(["--mode", "integration", "--json"])
+    real_collect = doctor.collect
+    monkeypatch.setattr(doctor, "collect", lambda mode: real_collect(mode, root=tmp_path))
+    code = doctor.main(["--mode", "integration", "--json"])
     out = capsys.readouterr().out
     assert canary not in out
-    json.loads(out)  # valid JSON
+    payload = json.loads(out)
+    assert code == 1 and not payload["ok"]
+    statuses = {c["name"]: c["status"] for c in payload["checks"]}
+    assert statuses["sf-connect"] == "BLOCKED" and statuses["aws-identity"] == "BLOCKED"
 
 
 # ------------------------------------------------------------ java parsing ---

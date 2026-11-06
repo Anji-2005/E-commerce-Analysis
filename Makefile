@@ -25,7 +25,8 @@ COMPILE := $(UV) pip compile --universal --python-version $(PY_VERSION) \
 PENDING_TARGETS := replay ingest transform validate publish \
                    events-generate events-process benchmark demo
 
-.PHONY: help setup setup-core setup-spark lock doctor test lint baseline baseline-check \
+.PHONY: help setup setup-core setup-spark lock doctor test lint baseline baseline-check cloud-plan \
+        cloud-render cloud-external-id snowflake-keygen cloud-lint aws-apply smoke-cloud aws-teardown images \
         notebook check $(PENDING_TARGETS)
 
 help: ## List commands and their status
@@ -68,6 +69,41 @@ notebook: ## Execute the analysis notebook start to finish, in place (input must
 
 check: lint test baseline-check doctor ## Everything local: lint, tests, baseline reproducibility, doctor
 	$(CORE_PY) -m pytest -m notebook
+
+# ---------------------------------------------------------------- Phase 2: cloud foundation
+# Offline helpers (no cloud calls):
+PLATFORM   := PYTHONPATH=src $(CORE_PY) -m ecom_platform.cli
+PUBLIC_KEY ?= $(HOME)/.ecom-analytics/snowflake/rsa_key.pub
+
+cloud-plan: ## Print the concrete resource plan and its approval fingerprint (offline)
+	$(PLATFORM) plan
+
+cloud-render: ## Render Snowflake setup SQL into build/snowflake/ for review (offline)
+	$(PLATFORM) render $(if $(wildcard $(PUBLIC_KEY)),--public-key $(PUBLIC_KEY),)
+
+cloud-external-id: ## Generate a random external id for the storage integration (offline)
+	$(PLATFORM) new-external-id
+
+snowflake-keygen: ## Create an encrypted RSA key pair outside the repo (offline)
+	$(PLATFORM) keygen
+
+cloud-lint: ## Validate the CloudFormation template offline (cfn-lint)
+	$(CORE_VENV)/bin/cfn-lint infra/aws/ecom-foundation.yaml
+
+# Cloud-changing: each refuses to run unless ECOM_PROVISIONING_APPROVAL equals the
+# fingerprint from `make cloud-plan`. Never run without the owner's authorisation.
+aws-apply: ## Deploy/update the AWS stack (pass 1, then pass 2 after Snowflake bootstrap)
+	$(PLATFORM) aws-apply
+
+smoke-cloud: ## Real S3 -> Snowflake smoke test with a generated fixture; cleans up after itself
+	$(PLATFORM) smoke
+
+aws-teardown: ## Delete the AWS stack, all object versions and the bucket (CONFIRM_BUCKET=<name>)
+	$(PLATFORM) aws-teardown --confirm-bucket "$(CONFIRM_BUCKET)"
+
+images: ## Build the Airflow and Spark images (needs the Docker daemon)
+	docker build -f docker/airflow/Dockerfile -t ecom-analytics/airflow:3.3.2 .
+	docker build -f docker/spark/Dockerfile -t ecom-analytics/spark:4.2.0 .
 
 $(PENDING_TARGETS):
 	@echo "make $@: PENDING - not implemented in this phase (see docs/IMPLEMENTATION_STATUS.md)." >&2

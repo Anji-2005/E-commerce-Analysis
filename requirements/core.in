@@ -24,3 +24,6 @@ nbclient>=0.10,<1
 nbformat>=5.10,<6
 matplotlib>=3.9,<4
 seaborn==0.13.2
+
+# Phase 2: offline validation of the CloudFormation template (no AWS calls)
+cfn-lint>=1.30,<2

@@ -40,6 +40,8 @@ cffi==2.1.1 ; implementation_name == 'pypy' or platform_python_implementation !=
     # via
     #   cryptography
     #   pyzmq
+cfn-lint==1.58.0
+    # via -r requirements/core.in
 charset-normalizer==3.5.2
     # via
     #   requests
@@ -149,6 +151,10 @@ jmespath==1.1.0
     # via
     #   boto3
     #   botocore
+jsonpatch==1.36
+    # via cfn-lint
+jsonpointer==3.4
+    # via jsonpatch
 jsonschema==4.26.0
     # via
     #   dbt-common
@@ -199,6 +205,8 @@ more-itertools==10.8.0
     #   metricflow
 moto==5.2.4
     # via -r requirements/core.in
+mpmath==1.3.0
+    # via sympy
 msgpack==1.2.3
     # via mashumaro
 nbclient==0.11.0
@@ -210,7 +218,9 @@ nbformat==5.11.1
 nest-asyncio2==1.7.4
     # via ipykernel
 networkx==3.7
-    # via dbt-core
+    # via
+    #   cfn-lint
+    #   dbt-core
 numpy==2.5.4
     # via
     #   contourpy
@@ -316,6 +326,7 @@ pywin32-ctypes==0.2.3 ; sys_platform == 'win32'
     # via keyring
 pyyaml==6.0.3
     # via
+    #   cfn-lint
     #   dbt-core
     #   metricflow
     #   moto
@@ -331,6 +342,8 @@ referencing==0.37.0
     #   jsonschema
     #   jsonschema-specifications
     #   metricflow
+regex==2026.9.29
+    # via cfn-lint
 requests==2.34.2
     # via
     #   dbt-common
@@ -369,6 +382,8 @@ sqlparse==0.6.0
     # via dbt-core
 stack-data==0.6.3
     # via ipython
+sympy==1.14.0
+    # via cfn-lint
 tabulate==0.10.0
     # via metricflow
 text-unidecode==1.3
@@ -390,6 +405,7 @@ traitlets==5.16.1
     #   nbformat
 typing-extensions==4.16.0
     # via
+    #   cfn-lint
     #   dbt-adapters
     #   dbt-common
     #   dbt-core

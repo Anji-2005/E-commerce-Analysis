@@ -1,0 +1,6 @@
+# Build context is the repo root; send only what images need.
+*
+!requirements/
+!src/
+!docker/
+**/__pycache__

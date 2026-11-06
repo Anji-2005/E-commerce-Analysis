@@ -4,9 +4,11 @@ The binding decisions and constraints for extending the Superstore analysis into
 e-commerce analytics platform. Changes to this contract are made deliberately, in a commit that
 explains why, and are reflected in [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md).
 
-- Contract version: 1.1 (Phase 1), 2026-11-07. Changes from 1.0: the order key was re-validated
-  (§3.2), customer identity limits documented, DuckDB scope narrowed (§2), Phase 1 corrections to
-  the notebook and SQL allowed in place (§3.1), and phases renumbered (§7).
+- Contract version: 1.2 (Phase 2), 2026-11-07. Changes from 1.1: authoritative phase sequence
+  (§7.1); the real-dataset upload is held until permitted use is clarified (§3.1); ingestion
+  line identity (§3.4); the cloud foundation commands (§7.2); access requirements (§8).
+  Version 1.1 re-validated the order key, documented customer identity limits, narrowed DuckDB
+  scope and allowed the Phase 1 notebook/SQL corrections in place.
 - Baseline: `origin/main` @ `53e9eb7` ("Completed E-commerce Business Health Analysis project")
 - Working branch: `feature/platform-foundation`
 - Companion documents: [METRIC_DICTIONARY.md](METRIC_DICTIONARY.md) (definitions),
@@ -69,6 +71,10 @@ Rules:
 - Lost decimals are never invented and dataset versions are never switched silently. Obtaining
   the upstream file (e.g. to recover `row_id`) would be a deliberate, recorded version change.
 - `dashboard/PowerBI_file.pbix`, `images/` and `README.md` are preserved unchanged.
+- **The real dataset is not uploaded to S3 or Snowflake, nor published anywhere, until its
+  permitted use is clarified.** An uploader's licence on Kaggle does not by itself settle upstream
+  rights, and no licence is chosen on the owner's behalf. Cloud smoke tests use entirely
+  generated fixtures. The S3 bucket is never made public.
 - `notebooks/ecommerce_analysis.ipynb` and `sql/business_queries.sql` were **corrected in place
   in Phase 1** at the owner's request. Originals: git `53e9eb7`; the owner's notebook edit: git
   `1f9d418` and `backups/owner-notebook-edit-2026-11-07/` (local, untracked).
@@ -105,7 +111,7 @@ Each item becomes an automated check whose result lands in the data-health mart 
 | DH-07 | Mojibake in 156 rows (`product_name`, `city`, `state`) | Reported, not repaired (open) |
 | DH-08 | Constant column `column` (= 1; Tableau "number of records") | Ignored by the loader ✅; dropped in staging (later) |
 | DH-09 | Title-case market codes | Kept; normalisation in staging (later) |
-| DH-10 | README one-time-buyer claim contradicted (8.74% one-order accounts overall; 88.4% in Canada) | Notebook corrected ✅; README refresh in Phase 9 |
+| DH-10 | README one-time-buyer claim contradicted (8.74% one-order accounts overall; Canada's low observed repeat rate, 21 of 181 accounts, is not established poor retention) | Notebook corrected ✅; README refresh in P9 |
 | DH-11 | Legacy `profit_margin` changed unit (percent upstream → fraction now) | Not used; margins recomputed ✅ |
 | DH-12 | Region and state names repeat across markets and countries | Composite geographic keys ✅ |
 | DH-13 | 457 `product_id`s with more than one name; 1 with two sub-categories | Product-level analysis deferred (open) |
@@ -120,6 +126,10 @@ The snapshot is replayed as periodic batches to simulate an incoming order feed.
 - Default batch unit: calendar month of `order_date` (48 batches); configurable.
 - Each batch is written with a manifest (row count, column list, content hash, source fingerprint,
   generator commit) so loads are idempotent and auditable.
+- Every line carries `_line_key = <snapshot version>:<row number>`. This is a pipeline-assigned
+  identity bound to the snapshot version and row position, **not an original source
+  identifier** (the upstream `row_id` was dropped; the dataset is not re-downloaded to recover it).
+  The CSV and baseline version stay unchanged.
 - Everything produced by replay is labelled as replayed historical data. Dates are never shifted
   to look current.
 
@@ -220,7 +230,28 @@ justifies an exception, which must be recorded here. Run `make lock` to re-resol
 4. Tests that need real cloud access are marked `@pytest.mark.integration`, are excluded by
    default, and fail rather than fall back to mocks when credentials are missing.
 
-## 7. Command contract
+## 7. Phases and commands
+
+### 7.1 Authoritative phase sequence
+
+| Phase | Title |
+|-------|-------|
+| P0 | Project contract, architecture, environment planning |
+| P1 | Analytical audit and reproducible baseline |
+| P2 | Runtime, AWS S3, and Snowflake foundation |
+| P3 | Historical replay and reliable ingestion |
+| P4 | dbt warehouse and business marts |
+| P5 | Quality-gated publication |
+| P6 | Airflow orchestration |
+| P7 | Synthetic events and PySpark |
+| P8 | Power BI integration and verification |
+| P9 | CI, benchmarks, and portfolio documentation |
+| P10 | Final integration and acceptance testing |
+
+A phase with integration acceptance checks is complete only when they pass against the real
+services. Scripts, configuration checks and mocks never complete such a phase.
+
+### 7.2 Command contract
 
 All commands go through `make` (GNU Make ≥ 3.81; Windows via WSL2 or Git Bash).
 
@@ -234,48 +265,53 @@ All commands go through `make` (GNU Make ≥ 3.81; Windows via WSL2 or Git Bash)
 | `make baseline` / `baseline-check` | Write / verify `baselines/superstore_baseline.v1.json` | L | **Implemented** (P1) |
 | `make notebook` | Execute the analysis notebook start to finish; fail if the input changes | L | **Implemented** (P1) |
 | `make check` | lint + test + baseline-check + doctor + notebook execution | L | **Implemented** (P1) |
+| `make cloud-plan` / `cloud-lint` / `cloud-render` | Print the resource plan + approval fingerprint; lint the CloudFormation template; render Snowflake SQL into `build/` | L | **Implemented** (P2) |
+| `make cloud-external-id` / `snowflake-keygen` | Generate the integration external id; create an encrypted key pair outside the repo | L | **Implemented** (P2) |
+| `make aws-apply` / `smoke-cloud` / `aws-teardown` | Deploy the stack (2 passes); real S3→Snowflake smoke test; guarded teardown. **Refuse to run without `ECOM_PROVISIONING_APPROVAL` = plan fingerprint** | I | **Implemented, never run** (no access, not authorised) |
+| `make images` | Build the Airflow and Spark images | L | **Implemented, not yet built** (Docker daemon not running) |
 | `make replay` | Write snapshot as manifest-tracked batches | L, I | Pending (P3) |
-| `make ingest` | Upload batches to S3; load Snowflake RAW | I | Pending (P4†) |
-| `make transform` | `dbt build` (Snowflake; DuckDB only for offline checks) | L, I | Pending (P5†) |
-| `make validate` | Data-health checks, writing results to the data-health mart | L, I | Pending (P2†/P5†) |
-| `make publish` | Refresh Power BI-facing Snowflake views and record publish evidence | I | Pending (P8†) |
-| `make events-generate` | Seeded synthetic events → Parquet | L, I | Pending (P7†) |
-| `make events-process` | PySpark sessionisation and funnel aggregation → Parquet (Airflow-triggered in integration) | L, I | Pending (P7†) |
-| `make benchmark` | Measured Spark runs at fixed volumes | L | Pending (P7†) |
-| `make demo` | Local end-to-end walkthrough using only implemented commands | L | Pending (P9) |
+| `make ingest` | Upload batches to S3; load Snowflake RAW | I | Pending (P3) |
+| `make transform` | `dbt build` (Snowflake; DuckDB only for offline checks) | L, I | Pending (P4) |
+| `make validate` | Data-health checks (quality gate), writing results to `OPS` | L, I | Pending (P5) |
+| `make publish` | Quality-gated publication to `REPORTING`, with publish evidence | I | Pending (P5) |
+| `make events-generate` | Seeded synthetic events → Parquet | L, I | Pending (P7) |
+| `make events-process` | PySpark sessionisation and funnel aggregation → Parquet (Airflow-triggered in integration) | L, I | Pending (P7) |
+| `make benchmark` | Measured Spark runs at fixed volumes | L | Pending (P9) |
+| `make demo` | Local end-to-end walkthrough using only implemented commands | L | Pending (P10) |
 
-† Phase number provisional; see [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md#phase-summary).
 
 ## 8. Access requirements
 
-Nothing below has been provided yet. As of 2026-11-07 `doctor` shows no AWS or Snowflake
-configuration on this machine. None of it is needed for Phases 0–3, which are local and analytical.
-Cloud provisioning and the related decisions stay pending until the owner authorises them.
+Nothing below has been provided yet. As of 2026-11-07 this machine has no AWS credentials,
+profiles or SSO cache, no Snowflake configuration, no `.env`, and the Docker daemon is not running.
+P2 and P3 permit local preparation without cloud access, but **their integration acceptance
+checks require real S3 and Snowflake**. Exact permissions:
+[CLOUD_RESOURCE_PLAN.md §4](CLOUD_RESOURCE_PLAN.md#4-exact-permissions).
 
-### AWS (needed from Phase 4†)
+### AWS (needed for P2 integration acceptance)
 - An AWS account where a dedicated bucket may be created, after the plan is authorised.
-- Credentials through a named profile (IAM Identity Center/SSO preferred) exposed as
-  `AWS_PROFILE`, plus `AWS_REGION` and `ECOM_S3_BUCKET`.
-- Permissions for the pipeline principal, scoped to that bucket: `s3:ListBucket` and
-  `s3:GetObject`, `s3:PutObject`, `s3:DeleteObject` on the project prefix.
-- One-time admin permissions to create the bucket and an IAM role (with trust policy) that the
-  Snowflake storage integration assumes.
+- Named profiles, with no access keys: a setup profile (`ECOM_AWS_ADMIN_PROFILE`) for the one-time
+  stack deployment, and a runtime profile (`AWS_PROFILE`) that assumes the `ecom-analytics-pipeline`
+  role. Also `AWS_REGION`, `ECOM_S3_BUCKET` and `ECOM_PIPELINE_PRINCIPAL_ARN`.
+- The setup principal needs CloudFormation, S3-bucket and `ecom-analytics-*` IAM-role permissions
+  (plan §4.1).
 
-### Snowflake (needed from Phase 4†)
+### Snowflake (needed for P2 integration acceptance)
 - An account, ideally in the same cloud region as the S3 bucket to avoid cross-region transfer.
-- A one-time admin (ACCOUNTADMIN or a role with CREATE INTEGRATION / CREATE DATABASE / CREATE
-  WAREHOUSE / resource-monitor rights) to run the reviewed setup script.
+- A one-time administrator holding USERADMIN, SYSADMIN, SECURITYADMIN and ACCOUNTADMIN to run
+  the rendered bootstrap in Snowsight. ACCOUNTADMIN is used only there, never at runtime.
 - A service user for the pipeline with **key-pair authentication** (recommended; Snowflake is
   phasing out single-factor password sign-in). The private key stays outside the repo and is
   referenced by `SNOWFLAKE_PRIVATE_KEY_PATH`.
-- Environment variables: `SNOWFLAKE_ACCOUNT`, `SNOWFLAKE_USER`, `SNOWFLAKE_ROLE`,
-  `SNOWFLAKE_WAREHOUSE`, `SNOWFLAKE_DATABASE`, `SNOWFLAKE_STORAGE_INTEGRATION`.
+- Environment variables: `SNOWFLAKE_ACCOUNT`, `SNOWFLAKE_PRIVATE_KEY_PATH`,
+  `SNOWFLAKE_PRIVATE_KEY_PASSPHRASE`, `ECOM_SNOWFLAKE_EXTERNAL_ID`, `ECOM_SNOWFLAKE_IAM_USER_ARN`
+  (pass 2) and `ECOM_SNOWFLAKE_CREDIT_QUOTA` (see `.env.example`).
 
-### Docker (needed from Phase 6†)
+### Docker (needed to build images; required from P6)
 - Docker Desktop is installed here (CLI 29.5.2) but the daemon was not running on 2026-11-07.
 - At least 4 GB of memory for Docker (8 GB recommended by Airflow's Compose guide) and Compose v2.
 
-### Windows / Power BI (needed from Phase 8†)
+### Windows / Power BI (needed for P8)
 - Power BI Desktop runs only on Windows. This development machine is macOS (arm64), so a
   Windows 10/11 machine or VM where Power BI Desktop is installed is required.
 - Network access from that machine to Snowflake, plus a Snowflake user and role with read-only

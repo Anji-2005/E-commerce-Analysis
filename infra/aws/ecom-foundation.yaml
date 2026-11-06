@@ -1,0 +1,235 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >-
+  E-commerce analytics foundation (project=ecommerce-analytics): one private S3 bucket,
+  a least-privilege pipeline role assumed from an existing principal (no access keys),
+  and - in a second pass - a read-only role for the Snowflake storage integration.
+
+Parameters:
+  BucketName:
+    Type: String
+    AllowedPattern: "^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$"
+    Description: Globally unique bucket name (owner's choice).
+  PipelinePrincipalArnPattern:
+    Type: String
+    AllowedPattern: "^arn:aws:(iam|sts)::[0-9]{12}:[A-Za-z0-9+=,.@_/*-]+$"
+    Description: >-
+      ARN (wildcards allowed) of the existing principal allowed to assume the pipeline
+      role, e.g. an IAM Identity Center permission-set role. Must be in this account.
+  SnowflakeIamUserArn:
+    Type: String
+    Default: ""
+    Description: STORAGE_AWS_IAM_USER_ARN from DESC INTEGRATION (empty on the first pass).
+  SnowflakeExternalId:
+    Type: String
+    Default: ""
+    NoEcho: true
+    Description: STORAGE_AWS_EXTERNAL_ID (empty on the first pass).
+  NoncurrentVersionRetentionDays:
+    Type: Number
+    Default: 30
+    MinValue: 1
+    MaxValue: 365
+
+Conditions:
+  HasSnowflake: !And
+    - !Not [!Equals [!Ref SnowflakeIamUserArn, ""]]
+    - !Not [!Equals [!Ref SnowflakeExternalId, ""]]
+
+Resources:
+  DataBucket:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BucketName: !Ref BucketName
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      OwnershipControls:
+        Rules:
+          - ObjectOwnership: BucketOwnerEnforced
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      VersioningConfiguration:
+        Status: Enabled
+      LifecycleConfiguration:
+        Rules:
+          - Id: expire-noncurrent-versions
+            Status: Enabled
+            NoncurrentVersionExpiration:
+              NoncurrentDays: !Ref NoncurrentVersionRetentionDays
+          - Id: abort-incomplete-multipart
+            Status: Enabled
+            AbortIncompleteMultipartUpload:
+              DaysAfterInitiation: 7
+          - Id: expire-smoke-test-objects
+            Status: Enabled
+            Prefix: smoke/
+            ExpirationInDays: 1
+            NoncurrentVersionExpiration:
+              NoncurrentDays: 1
+      Tags:
+        - Key: project
+          Value: ecommerce-analytics
+
+  DataBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref DataBucket
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: DenyInsecureTransport
+            Effect: Deny
+            Principal: "*"
+            Action: "s3:*"
+            Resource:
+              - !GetAtt DataBucket.Arn
+              - !Sub "${DataBucket.Arn}/*"
+            Condition:
+              Bool:
+                aws:SecureTransport: "false"
+          - Sid: DenyOutdatedTls
+            Effect: Deny
+            Principal: "*"
+            Action: "s3:*"
+            Resource:
+              - !GetAtt DataBucket.Arn
+              - !Sub "${DataBucket.Arn}/*"
+            Condition:
+              NumericLessThan:
+                s3:TlsVersion: 1.2
+
+  PipelineRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: ecom-analytics-pipeline
+      Description: Pipeline, doctor and smoke-test access to the project bucket (project=ecommerce-analytics)
+      MaxSessionDuration: 3600
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              AWS: !Sub "arn:aws:iam::${AWS::AccountId}:root"
+            Action: sts:AssumeRole
+            Condition:
+              ArnLike:
+                aws:PrincipalArn: !Ref PipelinePrincipalArnPattern
+      Policies:
+        - PolicyName: project-bucket-access
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Sid: BucketConfigReadForDoctor
+                Effect: Allow
+                Action:
+                  - s3:GetBucketLocation
+                  - s3:GetBucketPublicAccessBlock
+                  - s3:GetBucketPolicyStatus
+                  - s3:GetEncryptionConfiguration
+                  - s3:GetBucketVersioning
+                Resource: !GetAtt DataBucket.Arn
+              - Sid: ListProjectPrefixes
+                Effect: Allow
+                Action:
+                  - s3:ListBucket
+                  - s3:ListBucketVersions
+                Resource: !GetAtt DataBucket.Arn
+                Condition:
+                  StringLike:
+                    s3:prefix:
+                      - raw/*
+                      - curated/*
+                      - quarantine/*
+                      - manifests/*
+                      - smoke/*
+              - Sid: ReadWriteProjectObjects
+                Effect: Allow
+                Action:
+                  - s3:GetObject
+                  - s3:GetObjectVersion
+                  - s3:PutObject
+                Resource:
+                  - !Sub "${DataBucket.Arn}/raw/*"
+                  - !Sub "${DataBucket.Arn}/curated/*"
+                  - !Sub "${DataBucket.Arn}/quarantine/*"
+                  - !Sub "${DataBucket.Arn}/manifests/*"
+                  - !Sub "${DataBucket.Arn}/smoke/*"
+              - Sid: DeleteOnlyTemporarySmokeObjects
+                Effect: Allow
+                Action:
+                  - s3:DeleteObject
+                  - s3:DeleteObjectVersion
+                Resource: !Sub "${DataBucket.Arn}/smoke/*"
+      Tags:
+        - Key: project
+          Value: ecommerce-analytics
+
+  SnowflakeReadRole:
+    Type: AWS::IAM::Role
+    Condition: HasSnowflake
+    Properties:
+      RoleName: ecom-analytics-snowflake-read
+      Description: Read-only access for the Snowflake storage integration (project=ecommerce-analytics)
+      MaxSessionDuration: 3600
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              AWS: !Ref SnowflakeIamUserArn
+            Action: sts:AssumeRole
+            Condition:
+              StringEquals:
+                sts:ExternalId: !Ref SnowflakeExternalId
+      Policies:
+        - PolicyName: snowflake-read-project-prefixes
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Sid: ReadObjects
+                Effect: Allow
+                Action:
+                  - s3:GetObject
+                  - s3:GetObjectVersion
+                Resource:
+                  - !Sub "${DataBucket.Arn}/raw/*"
+                  - !Sub "${DataBucket.Arn}/curated/*"
+                  - !Sub "${DataBucket.Arn}/manifests/*"
+                  - !Sub "${DataBucket.Arn}/smoke/*"
+              # GetBucketLocation requests carry no s3:prefix key, so a prefix condition
+              # would always deny them; it gets its own unconditioned statement.
+              - Sid: BucketLocation
+                Effect: Allow
+                Action: s3:GetBucketLocation
+                Resource: !GetAtt DataBucket.Arn
+              - Sid: ListReadablePrefixes
+                Effect: Allow
+                Action: s3:ListBucket
+                Resource: !GetAtt DataBucket.Arn
+                Condition:
+                  StringLike:
+                    s3:prefix:
+                      - raw/*
+                      - curated/*
+                      - manifests/*
+                      - smoke/*
+      Tags:
+        - Key: project
+          Value: ecommerce-analytics
+
+Outputs:
+  BucketName:
+    Value: !Ref DataBucket
+  BucketArn:
+    Value: !GetAtt DataBucket.Arn
+  PipelineRoleArn:
+    Value: !GetAtt PipelineRole.Arn
+  SnowflakeReadRoleArn:
+    Condition: HasSnowflake
+    Value: !GetAtt SnowflakeReadRole.Arn
