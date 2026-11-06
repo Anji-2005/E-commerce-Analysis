@@ -63,16 +63,23 @@ def cmd_render(args, s: Settings) -> int:
 
 
 def cmd_keygen(args, s: Settings) -> int:
+    from pathlib import Path
+
     from .keys import DEFAULT_KEY_DIR, generate
 
-    passphrase = os.environ.get("SNOWFLAKE_PRIVATE_KEY_PASSPHRASE") or getpass.getpass(
-        "Passphrase for the new private key (min 12 chars): "
-    )
-    info = generate(
-        passphrase,
-        key_dir=os.path.expanduser(args.dir) if args.dir else DEFAULT_KEY_DIR,
-        overwrite=args.rotate,
-    )
+    key_dir = Path(os.path.expanduser(args.dir)).resolve() if args.dir else DEFAULT_KEY_DIR
+    # Validate the destination before asking for anything, and never block on a
+    # prompt when there is no terminal (e.g. CI or a scripted run).
+    if key_dir.is_relative_to(REPO_ROOT):
+        raise ConfigError("refusing to write keys inside the repository")
+    passphrase = os.environ.get("SNOWFLAKE_PRIVATE_KEY_PASSPHRASE")
+    if not passphrase:
+        if not sys.stdin.isatty():
+            raise ConfigError(
+                "no terminal for the passphrase prompt; set SNOWFLAKE_PRIVATE_KEY_PASSPHRASE"
+            )
+        passphrase = getpass.getpass("Passphrase for the new private key (min 12 chars): ")
+    info = generate(passphrase, key_dir=key_dir, overwrite=args.rotate)
     print(f"private key: {info['private_key_path']} (mode 0600, encrypted)")
     print(f"public key:  {info['public_key_path']}")
     print(f"fingerprint: {info['fingerprint']} (compare with RSA_PUBLIC_KEY_FP in DESC USER)")
