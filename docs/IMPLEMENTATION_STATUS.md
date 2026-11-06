@@ -106,8 +106,9 @@ Docker daemon not running (Compose v5.1.4 present). AWS CLI 2.34.63 and OpenSSL 
 
 - **No unit tests yet** for `keys.py`, the decision logic in `cloud_checks.py`, `smoke.py` or
   `aws_ops.py`. These paths have only been exercised manually and offline (keygen and render),
-  and that manual run found and fixed a real bug: `keygen --dir` passed a string where a path
-  was expected. The integration run will be their first real test.
+  and those manual runs found and fixed two real defects: `keygen --dir` passed a string where a
+  path was expected (`13ebbb5`), and keygen waited indefinitely at its passphrase prompt when
+  there was no terminal (`c5a1cf3`). The integration run will be their first real test.
 - Airflow and Spark images have not been built.
 - Snowflake SQL has not been executed on Snowflake, and the IAM policies have not been evaluated
   by AWS.
