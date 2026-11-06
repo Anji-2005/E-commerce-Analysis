@@ -1,0 +1,5 @@
+# Isolated dbt virtualenv baked into the Airflow image at /opt/dbt-venv.
+# Airflow calls /opt/dbt-venv/bin/dbt; dbt is NOT installed into Airflow's own environment.
+dbt-core==1.12.6
+dbt-snowflake==1.12.4
+snowflake-connector-python==4.7.3

@@ -1,0 +1,48 @@
+# --- Secrets: never commit ---
+.env
+.env.*
+!.env.example
+*.pem
+*.p8
+*.key
+profiles.yml
+!dbt/profiles.example.yml
+.aws/
+.snowflake/
+
+# --- Python / tooling ---
+.venv/
+.venv-*/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+
+# --- Generated data (reproducible from source + commands) ---
+data/landing/
+data/replay/
+data/events/
+data/spark/
+data/warehouse_local/
+*.duckdb
+*.duckdb.wal
+spark-warehouse/
+metastore_db/
+derby.log
+
+# --- dbt / Airflow runtime output ---
+dbt/target/
+dbt/dbt_packages/
+dbt/logs/
+logs/
+airflow/logs/
+
+# --- Local evidence scratch (curated evidence lives in docs/evidence/) ---
+evidence/tmp/
+
+# --- OS / editors ---
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

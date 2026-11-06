@@ -1,0 +1,11 @@
+# Normalise text to LF in the repository; working copies may use CRLF (Windows/Power BI authoring).
+* text=auto eol=lf
+*.bat text eol=crlf
+*.ps1 text eol=crlf
+
+# Binary artifacts: never diff/merge as text.
+*.pbix binary
+*.pbit binary
+*.png  binary
+*.jpg  binary
+*.parquet binary

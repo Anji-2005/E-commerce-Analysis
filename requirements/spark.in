@@ -1,0 +1,8 @@
+# Spark event-processing environment (kept separate from Airflow and dbt).
+# Python 3.12, Java 17 or 21 (Spark 4.2 docs: Java 17/21/25, Python 3.10+).
+# Resolved with: uv pip compile --universal --python-version 3.12 --exclude-newer 2026-10-24
+pyspark==4.2.0
+pyarrow==25.0.1
+# PySpark 4.2.0 requires pandas>=2.2 and warns that pandas>=3 is not fully supported.
+pandas==2.3.3
+pytest>=9,<10

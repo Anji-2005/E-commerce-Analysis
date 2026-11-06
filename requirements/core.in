@@ -1,0 +1,19 @@
+# Core local environment: ingestion, validation, dbt (Snowflake + local DuckDB), tests.
+# Python 3.12. Shared libraries mirror Airflow 3.3.2 constraints (constraints-3.3.2/constraints-3.12.txt)
+# so code behaves the same locally and inside Airflow workers.
+# Resolved with: uv pip compile --universal --python-version 3.12 --exclude-newer 2026-10-24
+pandas==3.0.5
+pyarrow==25.0.1
+boto3==1.43.75
+snowflake-connector-python==4.7.3
+
+# dbt: Snowflake is the system of record; DuckDB adapter is for LOCAL verification only.
+dbt-core==1.12.6
+dbt-snowflake==1.12.4
+dbt-duckdb==1.11.0
+duckdb==1.5.6
+
+# Dev / test tooling
+pytest>=9,<10
+moto[s3]>=5.1,<6
+ruff>=0.15,<1

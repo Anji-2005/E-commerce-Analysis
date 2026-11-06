@@ -1,0 +1,22 @@
+# Tool configuration only. Environments are defined by requirements/*.in -> *.lock.txt
+# (see docs/PROJECT_CONTRACT.md §5). This file is not used to install the project.
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra --strict-markers -m 'not integration'"
+markers = [
+    "integration: needs real AWS/Snowflake/Docker; never run by default, never mocked",
+    "spark: needs the Spark environment (.venv-spark) and a JVM",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+extend-exclude = ["notebooks"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "S"]
+ignore = ["S603", "S607"]  # subprocess calls with fixed argv are intentional in doctor
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101"]

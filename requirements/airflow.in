@@ -1,0 +1,11 @@
+# Extra packages layered onto the official image apache/airflow:3.3.2-python3.12.
+# Install with Airflow's official constraints file (do not resolve freely):
+#   pip install -r requirements/airflow.in \
+#     -c https://raw.githubusercontent.com/apache/airflow/constraints-3.3.2/constraints-3.12.txt
+# Versions below are the ones pinned by that constraints file.
+apache-airflow==3.3.2
+apache-airflow-providers-amazon==9.36.0
+apache-airflow-providers-snowflake==6.17.0
+apache-airflow-providers-common-sql==2.1.1
+apache-airflow-providers-standard==1.19.0
+apache-airflow-providers-postgres==7.0.2
