@@ -4,9 +4,13 @@ The binding decisions and constraints for extending the Superstore analysis into
 e-commerce analytics platform. Changes to this contract are made deliberately, in a commit that
 explains why, and are reflected in [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md).
 
-- Contract version: 1.0 (Phase 0), 2026-11-07
+- Contract version: 1.1 (Phase 1), 2026-11-07. Changes from 1.0: the order key was re-validated
+  (§3.2), customer identity limits documented, DuckDB scope narrowed (§2), Phase 1 corrections to
+  the notebook and SQL allowed in place (§3.1), and phases renumbered (§7).
 - Baseline: `origin/main` @ `53e9eb7` ("Completed E-commerce Business Health Analysis project")
 - Working branch: `feature/platform-foundation`
+- Companion documents: [METRIC_DICTIONARY.md](METRIC_DICTIONARY.md) (definitions),
+  [DATA_AUDIT.md](DATA_AUDIT.md) (evidence behind §3)
 
 ---
 
@@ -39,9 +43,11 @@ can be regenerated from source by documented commands.
 **Excluded** (do not add): LLMs, RAG, agents, Kafka, Kubernetes, any additional analytical
 warehouse. PostgreSQL is permitted **only** as Airflow's metadata database.
 
-**Local-only tooling.** DuckDB (through `dbt-duckdb`) and `moto` exist **only** to run local-mode
-checks (§6). They are not part of the platform, never serve analytical results, and never count as
-evidence that Snowflake or S3 integration works.
+**Local-only tooling.** DuckDB (the Python package, and later `dbt-duckdb`) is used **solely for
+offline SQL and fixture checks**. `moto` is used solely for unit tests of S3 code paths. Neither is
+part of the platform, a substitute for Snowflake or S3, a source of reported results, or evidence
+of Snowflake/S3 integration. Known SQL-dialect differences are listed in
+[METRIC_DICTIONARY.md → SQL portability](METRIC_DICTIONARY.md#sql-portability).
 
 ## 3. Data contract
 
@@ -50,55 +56,65 @@ evidence that Snowflake or S3 integration works.
 | Item | Value |
 |------|-------|
 | File | `data/processed/superstore_cleaned.csv` |
-| Provenance | Kaggle "Global Superstore" dataset, cleaned by the original notebook. The raw file is **not** in the repository. |
+| Provenance | Tableau "Global Superstore" sample data → Kaggle `anandaramg/global-superstore` (txt) → Kaggle `fatihilhan/global-superstore-dataset` (CSV, via R) → owner preprocessing (dropped `row_id`, `year`, `market2`, `weeknum`) → original notebook (rewrote the file). See [DATA_AUDIT §2](DATA_AUDIT.md#2-provenance) |
+| Raw source | **Not available** in the repository. Upstream preprocessing **cannot be reconstructed**, and the 32-column intermediate was overwritten |
+| Licence | **Unresolved** (Kaggle uploads say Apache 2.0 and MIT; the originator is Tableau). Owner decision before redistributing further |
 | Rows × columns | 51,290 × 35 |
 | Fingerprint | SHA-256 `5957bb1427e3d9ba5ba044668091b2ddf61ff1aac4d0f5b4317b9efbfd8e8751` after CRLF→LF normalisation (equal to the git blob at `53e9eb7`) |
 | Order dates | 2011-01-01 → 2014-12-31 (1,430 distinct days) |
 
 Rules:
-- The snapshot is **immutable input**. Pipelines read it and never write it.
-- The original notebook (cell 9) rewrites this file in place. The notebook stays as an original
-  artifact, but its output is not a pipeline input. `make doctor` fails if the fingerprint drifts.
-- Original artifacts (`notebooks/`, `sql/business_queries.sql`, `dashboard/PowerBI_file.pbix`,
-  `images/`) are preserved unchanged. New work goes beside them, never over them.
+- The snapshot is **immutable input**. Pipelines read it and never write it. `load_snapshot()`
+  refuses any other version, and `make doctor` fails if the fingerprint drifts.
+- Lost decimals are never invented and dataset versions are never switched silently. Obtaining
+  the upstream file (e.g. to recover `row_id`) would be a deliberate, recorded version change.
+- `dashboard/PowerBI_file.pbix`, `images/` and `README.md` are preserved unchanged.
+- `notebooks/ecommerce_analysis.ipynb` and `sql/business_queries.sql` were **corrected in place
+  in Phase 1** at the owner's request. Originals: git `53e9eb7`; the owner's notebook edit: git
+  `1f9d418` and `backups/owner-notebook-edit-2026-11-07/` (local, untracked).
 
-### 3.2 Grain and keys (decided from profiling, 2026-11-07)
+### 3.2 Grain and keys (validated in Phase 1, [DATA_AUDIT §3–7](DATA_AUDIT.md))
 
-| Entity | Key | Evidence |
-|--------|-----|----------|
-| Order line | Surrogate `order_line_key` = hash of all source columns + an ordinal among identical rows | No natural key: `(order_id, product_id)` has 38 duplicates; 9 also match on ship date, sales and quantity |
-| Order | `(order_id, customer_id)` → 25,753 orders | `order_id` alone is reused: 659 IDs span more than one customer and order date (37 span markets). One `(order_id, customer_id)` pair has 2 order dates → data-health check DH-06 |
-| Customer | `customer_id` (market-scoped) → 4,873 customers | 795 `customer_name`s map to more than one `customer_id` (e.g. one name in the US, EU and EMEA markets). Names are attributes, never keys |
-| Product | `product_id` | Profiling to be completed in Phase 1 |
+Keys were chosen by testing whether attributes are *consistent* within a candidate key, never by
+adding fields until rows became unique. The Phase 0 key `(order_id, customer_id)` was a
+hypothesis; Phase 1 replaced it.
 
-Consequences, which models implement and docs explain:
-- Order counts and AOV use the `(order_id, customer_id)` key. The original notebook's 25,035
-  orders (from distinct `order_id`) undercounts orders by 718 and overstates AOV by about 2.9%.
-- Customer rankings group by `customer_id`. `sql/business_queries.sql` query 3 groups by
-  `customer_name` and merges distinct customers; it stays as an original artifact and is
-  superseded by a dbt mart.
+| Entity | Key | Status and evidence | Known limitation |
+|--------|-----|---------------------|------------------|
+| Line | `line_key` = `<source version>:<row number>` | Deterministic, tied to the immutable file. The genuine key `row_id` was dropped upstream | Not a business id; changes if the file is re-exported |
+| Order | (`order_id`, `customer_id`, `order_date`) → 25,754 | **Validated by internal consistency**: all 10 non-key order attributes are constant within the key; `order_id` alone is inconsistent for 659 ids | Not confirmed by source docs; the reuse mechanism is unknown |
+| Customer | `customer_id` = market-scoped account → 4,873 | Each id has 1 name, 1 market, 1 segment. 795 names × 5–7 ids each | **Person identity undeterminable**; no person-level metrics |
+| Product | (none in Phase 1) | 457 `product_id`s carry more than one name | Analysis at category/sub-category level only |
+| Geography | (`market`, `region`); (`country`, `state`); (`country`, `state`, `city`) | Region and state names repeat across markets and countries | Two countries span markets |
+
+Consequences: order counts and AOV use the validated key (25,754 orders vs the original 25,035;
+AOV 490.91 vs 505.01). Rankings group by `customer_id`; regional tables by (`market`, `region`).
 
 ### 3.3 Data-health register (initial)
 
 Each item becomes an automated check whose result lands in the data-health mart (§1, area 4).
 
-| ID | Finding (measured on snapshot) | Planned treatment |
-|----|-------------------------------|-------------------|
-| DH-01 | `order_id` reused across customers and dates (659 IDs) | Order key `(order_id, customer_id)`; check counts collisions |
-| DH-02 | 38 duplicate `(order_id, product_id)` lines; 0 exact duplicate rows | Keep all rows (not proven duplicates); report count |
-| DH-03 | Two inconsistent discount bucketings: `discount_bin` (`0-5%` = 29,470 rows) vs `discount_band` (`0%` = 29,009 rows) | One canonical band defined in dbt; both legacy columns kept in raw only |
-| DH-04 | 1 row with `sales = 0` (`profit_margin` NaN) | Margin computed as ratio of sums; row-level margin null-safe; flagged |
-| DH-05 | `sales` stored as integers (source rounding); `profit` has decimals | Documented limitation; margins read as approximate at line level |
-| DH-06 | 1 `(order_id, customer_id)` with more than one `order_date` | Warn-level check |
-| DH-07 | Mojibake (`Â`/`Ã`) in 156 rows (product names) | Report count; repair only with a deterministic mapping |
-| DH-08 | Constant column `column` (= 1) | Dropped in staging |
-| DH-09 | Market codes in title case (`Us`, `Eu`, `Apac`, `Emea`, `Latam`) | Normalised in staging, mapping documented |
-| DH-10 | README claims "a significant proportion" of customers are one-time buyers; data shows 8.74% (426 / 4,873) | Corrected in the docs refresh (Phase 8); README stays untouched until then |
+| ID | Finding (measured on snapshot) | Treatment (Phase 1 status) |
+|----|-------------------------------|---------------------------|
+| DH-01 | `order_id` reused by 659 ids across customers and dates (660 ids map to more than one validated order) | Validated order key; reuse counted by SQL `order_id_reuse` ✅ |
+| DH-02 | 38 repeated `(order_id, product_id)` lines; 0 exact duplicate rows | All kept; repeated records vs duplicate loads distinguished ✅ |
+| DH-03 | Inconsistent discount buckets: upstream `discount_bin`, notebook `discount_band`, notebook `>= 0.30` filter | One canonical band set in Python + SQL ✅ |
+| DH-04 | 1 row with `sales = 0` | Null-safe margins; included in totals ✅ |
+| DH-05 | `sales` integers (upstream rounding unknown); `profit` ≤ 5 dp | Documented; exact fixed-point sums ✅ |
+| DH-06 | 1 `(order_id, customer_id)` with two order dates | Two orders under the validated key ✅ |
+| DH-07 | Mojibake in 156 rows (`product_name`, `city`, `state`) | Reported, not repaired (open) |
+| DH-08 | Constant column `column` (= 1; Tableau "number of records") | Ignored by the loader ✅; dropped in staging (later) |
+| DH-09 | Title-case market codes | Kept; normalisation in staging (later) |
+| DH-10 | README one-time-buyer claim contradicted (8.74% one-order accounts overall; 88.4% in Canada) | Notebook corrected ✅; README refresh in Phase 9 |
+| DH-11 | Legacy `profit_margin` changed unit (percent upstream → fraction now) | Not used; margins recomputed ✅ |
+| DH-12 | Region and state names repeat across markets and countries | Composite geographic keys ✅ |
+| DH-13 | 457 `product_id`s with more than one name; 1 with two sub-categories | Product-level analysis deferred (open) |
+| DH-14 | Genuine `row_id` dropped upstream | Deterministic line key; limitation documented ✅ |
 
 Profiling checks that came back clean: no ship date before its order date (lag 0 to 7 days), no
 nulls, stored `profit_margin` equals `profit / sales`, `is_loss_order` consistent with `profit < 0`.
 
-### 3.4 Historical replay (not live data)
+### 3.4 Historical replay (not live data), Phase 3
 
 The snapshot is replayed as periodic batches to simulate an incoming order feed.
 - Default batch unit: calendar month of `order_date` (48 batches); configurable.
@@ -154,7 +170,7 @@ justifies an exception, which must be recorded here. Run `make lock` to re-resol
 
 | Environment | Python | Defined by | Used for |
 |-------------|--------|-----------|----------|
-| `core` (`.venv`) | 3.12 | `requirements/core.in` → `core.lock.txt` (96 pkgs) | replay, ingest, validate, dbt (Snowflake + local DuckDB), tests |
+| `core` (`.venv`) | 3.12 | `requirements/core.in` → `core.lock.txt` | analytics package, notebook execution, replay, ingest, validate, dbt (Snowflake; DuckDB offline checks), tests |
 | `spark` (`.venv-spark`) | 3.12 + JDK 17/21 | `requirements/spark.in` → `spark.lock.txt` (14 pkgs) | synthetic event generation and PySpark processing |
 | `airflow` (container) | 3.12 | `apache/airflow:3.3.2-python3.12` + `requirements/airflow.in` under the official constraints file | orchestration only |
 | `dbt-runtime` (venv inside Airflow image) | 3.12 | `requirements/dbt-runtime.in` → `dbt-runtime.lock.txt` (81 pkgs) | `dbt build` called by Airflow tasks; isolated from Airflow's pinned tree |
@@ -179,6 +195,7 @@ justifies an exception, which must be recorded here. Run `make lock` to re-resol
 | PostgreSQL (Airflow metadata) | `postgres:17.10-bookworm` | 17.11 was pushed 2026-11-05 (inside the window) | Docker Hub |
 | Spark image base | `python:3.12.15-slim-bookworm` + OpenJDK 17 JRE | 3.12.16 is inside the window | Docker Hub |
 | pytest / moto / ruff | 9.1.1 / 5.2.4 / 0.17.2 | Resolved under the policy | `core.lock.txt` |
+| Notebook stack (core) | ipykernel 7.4.0, nbclient 0.11.0, nbformat 5.11.1, matplotlib 3.11.2, seaborn 0.13.2 | Added in P1 for headless execution; resolved under the policy; runs with pandas 3.0.5 without warnings | `core.lock.txt`; `make notebook` |
 
 ## 6. Verification modes
 
@@ -187,9 +204,9 @@ justifies an exception, which must be recorded here. Run `make lock` to re-resol
 | Purpose | Prove logic is correct and reproducible without cloud access | Prove the real platform works end to end |
 | Data | Fixtures (small, committed, edge cases from §3.3) and the local snapshot | Replay batches in a real S3 bucket |
 | Storage | Local filesystem; `moto` for S3 code paths in unit tests | Amazon S3 |
-| Warehouse | DuckDB via `dbt-duckdb`, only for model logic | Snowflake |
+| Warehouse | DuckDB, solely for offline SQL/fixture checks (never a Snowflake substitute) | Snowflake |
 | Orchestration | DAG import/parse tests; Airflow in Compose without cloud connections | Airflow DAG runs against S3 + Snowflake |
-| Spark | `local[*]` smoke tests on small synthetic volumes | Same jobs at benchmark volumes; outputs loaded to Snowflake |
+| Spark | `local[*]` smoke tests on small synthetic volumes | Same jobs triggered and monitored by Airflow; outputs loaded to Snowflake |
 | BI | n/a | Power BI Desktop connected to Snowflake marts, refreshed |
 | Runs in CI | Yes (GitHub Actions) | Only by manual trigger with repository secrets configured (if ever) |
 
@@ -211,25 +228,31 @@ All commands go through `make` (GNU Make ≥ 3.81; Windows via WSL2 or Git Bash)
 |---------|---------|-------|--------|
 | `make setup` | Create `.venv` and `.venv-spark` from lock files | L | **Implemented** |
 | `make doctor [MODE=integration]` | Check prerequisites; never prints secrets or calls the cloud | L, I | **Implemented** |
-| `make test` | Unit tests (integration-marked tests excluded) | L | **Implemented** |
+| `make test` | Unit, fixture and offline SQL-parity tests (integration and notebook markers excluded) | L | **Implemented** |
 | `make lint` | Ruff lint | L | **Implemented** |
 | `make lock` | Re-resolve lock files under §5.1 | L | **Implemented** |
-| `make replay` | Write snapshot as manifest-tracked batches | L, I | Pending (P1) |
-| `make ingest` | Upload batches to S3; load Snowflake RAW | I | Pending (P2–P3) |
-| `make transform` | `dbt build` (DuckDB local / Snowflake integration) | L, I | Pending (P4) |
-| `make validate` | Data-health checks, writing results to the data-health mart | L, I | Pending (P1/P4) |
-| `make publish` | Refresh Power BI-facing Snowflake views and record publish evidence | I | Pending (P7) |
-| `make events-generate` | Seeded synthetic events → Parquet | L, I | Pending (P6) |
-| `make events-process` | PySpark sessionisation and funnel aggregation → Parquet | L, I | Pending (P6) |
-| `make benchmark` | Measured Spark runs at fixed volumes | L | Pending (P6) |
-| `make demo` | Local end-to-end walkthrough using only implemented commands | L | Pending (P8) |
+| `make baseline` / `baseline-check` | Write / verify `baselines/superstore_baseline.v1.json` | L | **Implemented** (P1) |
+| `make notebook` | Execute the analysis notebook start to finish; fail if the input changes | L | **Implemented** (P1) |
+| `make check` | lint + test + baseline-check + doctor + notebook execution | L | **Implemented** (P1) |
+| `make replay` | Write snapshot as manifest-tracked batches | L, I | Pending (P3) |
+| `make ingest` | Upload batches to S3; load Snowflake RAW | I | Pending (P4†) |
+| `make transform` | `dbt build` (Snowflake; DuckDB only for offline checks) | L, I | Pending (P5†) |
+| `make validate` | Data-health checks, writing results to the data-health mart | L, I | Pending (P2†/P5†) |
+| `make publish` | Refresh Power BI-facing Snowflake views and record publish evidence | I | Pending (P8†) |
+| `make events-generate` | Seeded synthetic events → Parquet | L, I | Pending (P7†) |
+| `make events-process` | PySpark sessionisation and funnel aggregation → Parquet (Airflow-triggered in integration) | L, I | Pending (P7†) |
+| `make benchmark` | Measured Spark runs at fixed volumes | L | Pending (P7†) |
+| `make demo` | Local end-to-end walkthrough using only implemented commands | L | Pending (P9) |
+
+† Phase number provisional; see [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md#phase-summary).
 
 ## 8. Access requirements
 
 Nothing below has been provided yet. As of 2026-11-07 `doctor` shows no AWS or Snowflake
-configuration on this machine.
+configuration on this machine. None of it is needed for Phases 0–3, which are local and analytical.
+Cloud provisioning and the related decisions stay pending until the owner authorises them.
 
-### AWS (needed from Phase 2)
+### AWS (needed from Phase 4†)
 - An AWS account where a dedicated bucket may be created, after the plan is authorised.
 - Credentials through a named profile (IAM Identity Center/SSO preferred) exposed as
   `AWS_PROFILE`, plus `AWS_REGION` and `ECOM_S3_BUCKET`.
@@ -238,7 +261,7 @@ configuration on this machine.
 - One-time admin permissions to create the bucket and an IAM role (with trust policy) that the
   Snowflake storage integration assumes.
 
-### Snowflake (needed from Phase 3)
+### Snowflake (needed from Phase 4†)
 - An account, ideally in the same cloud region as the S3 bucket to avoid cross-region transfer.
 - A one-time admin (ACCOUNTADMIN or a role with CREATE INTEGRATION / CREATE DATABASE / CREATE
   WAREHOUSE / resource-monitor rights) to run the reviewed setup script.
@@ -248,11 +271,11 @@ configuration on this machine.
 - Environment variables: `SNOWFLAKE_ACCOUNT`, `SNOWFLAKE_USER`, `SNOWFLAKE_ROLE`,
   `SNOWFLAKE_WAREHOUSE`, `SNOWFLAKE_DATABASE`, `SNOWFLAKE_STORAGE_INTEGRATION`.
 
-### Docker (needed from Phase 5)
+### Docker (needed from Phase 6†)
 - Docker Desktop is installed here (CLI 29.5.2) but the daemon was not running on 2026-11-07.
 - At least 4 GB of memory for Docker (8 GB recommended by Airflow's Compose guide) and Compose v2.
 
-### Windows / Power BI (needed from Phase 7)
+### Windows / Power BI (needed from Phase 8†)
 - Power BI Desktop runs only on Windows. This development machine is macOS (arm64), so a
   Windows 10/11 machine or VM where Power BI Desktop is installed is required.
 - Network access from that machine to Snowflake, plus a Snowflake user and role with read-only

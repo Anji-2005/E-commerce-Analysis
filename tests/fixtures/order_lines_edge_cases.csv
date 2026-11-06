@@ -1,0 +1,12 @@
+order_id,order_date,ship_date,ship_mode,order_priority,customer_id,customer_name,segment,market,region,country,state,city,product_id,product_name,category,sub_category,sales,quantity,discount,profit,shipping_cost
+US-2014-100001,2014-01-10,2014-01-14,Standard Class,Medium,AA-100014,Ann Able,Consumer,Us,Central,United States,Texas,Houston,OFF-PA-10000001,Paper A,Office Supplies,Paper,100,2,0.0,50.0,5.0
+US-2014-100001,2014-01-10,2014-01-14,Standard Class,Medium,AA-100014,Ann Able,Consumer,Us,Central,United States,Texas,Houston,FUR-CH-10000002,Chair B,Furniture,Chairs,80,1,0.2,-20.0,8.5
+US-2014-100002,2014-03-01,2014-03-03,Second Class,High,AA-100014,Ann Able,Consumer,Us,Central,United States,Texas,Houston,OFF-BI-10000003,Binder C,Office Supplies,Binders,50,5,0.1,10.0,2.25
+US-2014-100002,2014-03-01,2014-03-03,Second Class,High,AA-100014,Ann Able,Consumer,Us,Central,United States,Texas,Houston,TEC-PH-10000004,Phone D,Technology,Phones,60,1,0.3,-30.0,6.0
+US-2014-100003,2014-02-01,2014-02-05,Standard Class,Low,AA-100012,Ann Able,Corporate,Eu,Central,Germany,Bavaria,Munich,OFF-ST-10000005,Storage E,Office Supplies,Storage,0,1,0.002,-1.11,0.5
+US-2014-100001,2014-06-05,2014-06-06,First Class,Critical,BB-200014,Bo Bee,Home Office,Us,West,United States,California,Los Angeles,TEC-CO-10000006,Copier F,Technology,Copiers,200,1,0.202,40.0,20.0
+US-2014-100005,2014-07-07,2014-07-12,Standard Class,Medium,BB-200014,Bo Bee,Home Office,Us,West,United States,California,Los Angeles,OFF-AR-10000007,Art G,Office Supplies,Art,30,3,0.4,3.0,1.5
+US-2014-100005,2014-07-07,2014-07-12,Standard Class,Medium,BB-200014,Bo Bee,Home Office,Us,West,United States,California,Los Angeles,OFF-AR-10000007,Art G,Office Supplies,Art,30,3,0.4,3.0,1.5
+US-2014-100005,2014-07-07,2014-07-12,Standard Class,Medium,BB-200014,Bo Bee,Home Office,Us,West,United States,California,Los Angeles,FUR-TA-10000008,Table H,Furniture,Tables,10,1,0.402,-5.0,1.0
+US-2014-100005,2014-07-07,2014-07-12,Standard Class,Medium,BB-200014,Bo Bee,Home Office,Us,West,United States,California,Los Angeles,OFF-AP-10000009,Appliance I,Office Supplies,Appliances,5,1,0.85,-4.0,0.25
+US-2014-100005,2014-09-09,2014-09-09,Same Day,High,BB-200014,Bo Bee,Home Office,Us,West,United States,California,Los Angeles,OFF-LA-10000010,Label J,Office Supplies,Labels,20,4,0.0,2.0,0.75

@@ -47,6 +47,8 @@ flowchart LR
   AF -. orchestrates .-> RAW
   AF -. orchestrates .-> DBT
   AF -. orchestrates .-> VALID
+  AF -. triggers, monitors, retries .-> GEN
+  AF -. triggers, monitors, retries .-> SPARK
 ```
 
 ## 2. Component responsibilities
@@ -54,16 +56,20 @@ flowchart LR
 | Component | Responsibility | Does **not** | Phase |
 |-----------|----------------|--------------|-------|
 | `scripts/doctor.py` | Check toolchain, environments, source fingerprint, secret hygiene and config presence | Contact AWS or Snowflake; print secret values | P0 ✅ |
-| Replay (`make replay`) | Split the snapshot into monthly batches (Parquet) with manifests: row count, schema, content hash, source fingerprint, git commit | Change values or shift dates | P1 |
-| Ingest (`make ingest`) | Upload batches + manifests to S3 (skip if the ETag matches); run `COPY INTO RAW` from an external stage; record load audit rows | Transform data | P2–P3 |
-| dbt project (`make transform`) | Staging → intermediate → marts; tests; data-health results; docs | Load raw files; call cloud APIs | P4 |
-| Validate (`make validate`) | Run checks DH-01…DH-n (§3.3 of the contract) and write results to `DATA_HEALTH` | Fix data silently | P1 (local) / P4 |
-| Airflow | Schedule and retry tasks, pass the batch date, make reruns visible | Run Spark; hold business logic; run dbt in its own Python env | P5 |
-| Synthetic generator | Seeded, versioned clickstream with `is_synthetic=true` | Produce orders or revenue | P6 |
-| PySpark job | Sessionise events, build funnel steps, write partitioned Parquet; benchmark harness | Write to Snowflake directly | P6 |
-| Publish (`make publish`) | Refresh secure views in `PUBLISH`; record row counts and timestamps for BI verification | Change the original `.pbix` | P7 |
-| Power BI report (new) | Pages: Executive, Retention, Discount, Regional, Data Health, Synthetic Funnel (with banner) | Overwrite `dashboard/PowerBI_file.pbix` | P7 |
-| CI (GitHub Actions) | Local-mode checks on every push/PR: lint, unit tests, dbt build on DuckDB, Spark smoke | Treat local success as integration evidence | P1+ |
+| Analytics package `src/ecom_analytics` | Read-only snapshot loader (checksum, exact money, line key), metric definitions, baseline artifact, offline SQL parity runner | Write the snapshot; serve as a warehouse | P1 ✅ |
+| Analysis notebook | Exploration and charts using the package; runs start to finish (`make notebook`) | Write files; define metrics | P1 ✅ |
+| Replay (`make replay`) | Split the snapshot into monthly batches (Parquet) with manifests: row count, schema, content hash, source fingerprint, git commit | Change values or shift dates | P3 |
+| Ingest (`make ingest`) | Upload batches + manifests to S3 (skip if the ETag matches); run `COPY INTO RAW` from an external stage; record load audit rows | Transform data | P4† |
+| dbt project (`make transform`) | Staging → intermediate → marts; tests; data-health results; docs | Load raw files; call cloud APIs | P5† |
+| Validate (`make validate`) | Run checks DH-01…DH-n (§3.3 of the contract) and write results to `DATA_HEALTH` | Fix data silently | P2† (local) / P5† |
+| Airflow | Schedule, trigger and monitor replay, load, dbt **and Spark** tasks; retries, timeouts, failure propagation; pass the batch date; make reruns visible | Import PySpark or dbt into its own Python environment; hold business logic | P6† |
+| Synthetic generator | Seeded, versioned clickstream with `is_synthetic=true` | Produce orders or revenue | P7† |
+| PySpark job | Sessionise events, build funnel steps, write partitioned Parquet and a run manifest; benchmark harness. Runs locally via `make events-process`; in integration it is **triggered and monitored by Airflow** | Write to Snowflake directly; share an interpreter with Airflow | P7† |
+| Publish (`make publish`) | Refresh secure views in `PUBLISH`; record row counts and timestamps for BI verification | Change the original `.pbix` | P8† |
+| Power BI report (new) | Pages: Executive, Retention, Discount, Regional, Data Health, Synthetic Funnel (with banner) | Overwrite `dashboard/PowerBI_file.pbix` | P8† |
+| CI (GitHub Actions) | Local-mode checks on every push/PR: lint, tests, baseline reproducibility, notebook execution, offline SQL/dbt checks, Spark smoke | Treat local success as integration evidence | P9 |
+
+† Phase number provisional (see [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md#phase-summary)).
 
 ## 3. Storage layout
 
@@ -88,7 +94,7 @@ processed/events_synthetic/_manifest.json
 | `EVENTS_SYNTHETIC` | ingest + dbt | Synthetic sessions and funnel tables; every table includes `is_synthetic` |
 | `PUBLISH` | dbt (views) | The only schema Power BI reads |
 
-## 4. dbt design *(planned, P4)*
+## 4. dbt design *(planned, P5†)*
 
 - **Sources**: `raw.superstore_order_lines`, `events_synthetic.*`, with freshness on `_loaded_at`.
 - **Staging**: `stg_superstore__order_lines` adds `order_line_key`, drops `column`, normalises
@@ -108,7 +114,7 @@ processed/events_synthetic/_manifest.json
   `snowflake` (key-pair auth via env vars). `profiles.yml` is never committed; only
   `dbt/profiles.example.yml` is.
 
-## 5. Orchestration *(planned, P5)*
+## 5. Orchestration *(planned, P6†)*
 
 - **Compose services**: `postgres` (`postgres:17.10-bookworm`, metadata only), `airflow-init`,
   `airflow-apiserver`, `airflow-scheduler`, `airflow-dag-processor`, `airflow-triggerer`.
@@ -120,20 +126,34 @@ processed/events_synthetic/_manifest.json
   Every task is idempotent per batch month, so reruns are safe.
 - **DAG `synthetic_events_load`**: waits for the processed-events manifest in S3, then
   `copy_into_events_synthetic → dbt_build(tag:synthetic)`.
-- **Spark is not run by Airflow.** Event processing runs in the Spark environment or container
-  (`make events-process`), and Airflow only loads its Parquet outputs. This keeps the JVM and the
-  Spark/pandas 2.x stack out of the Airflow image and avoids mounting the Docker socket.
+- **DAG `synthetic_events_pipeline`: Airflow triggers, monitors and handles failures of Spark.**
+  `generate_events → spark_process → validate_spark_output → load_events_synthetic → dbt_build(tag:synthetic)`.
+  - *Dependency separation:* Spark runs from its own environment (`spark.lock.txt`: PySpark 4.2,
+    pandas 2.3, plus a JRE). Airflow's interpreter never imports PySpark. The job is launched as a
+    separate process with a fixed argv, so the pandas 2.x (Spark) and 3.x (Airflow) stacks never
+    share an interpreter.
+  - *Monitoring:* driver stdout/stderr goes to the task log. The job writes a run manifest (inputs,
+    row counts, duration, Spark config, exit status), and `execution_timeout` bounds runtime.
+  - *Failure handling:* a non-zero exit fails the task. Retries use backoff. Outputs go to a
+    `run_id`-scoped path and are promoted only after `validate_spark_output` checks the manifest
+    and schema, so a failed or retried run never exposes partial data. Downstream tasks do not
+    run after a failure. Failure callbacks only log: no emails or external messages.
+  - *Open choice, decided with measurements in the Spark phase:* (a) a separate venv + JRE inside
+    the Airflow worker image, launched via `BashOperator` or `@task.external_python`. This is the
+    simplest option, but Spark shares the worker's CPU and memory. (b) A dedicated Spark container
+    started by Airflow (`DockerOperator`). This isolates resources but needs tightly restricted
+    Docker-socket access. Kubernetes and remote clusters are excluded by the contract.
 - **Connections** come from environment variables (`AIRFLOW_CONN_*`) populated from `.env`;
   nothing is stored in DAG code.
 
-## 6. Event-processing extension *(planned, P6)*
+## 6. Event-processing extension *(planned, P7†)*
 
 - Generator (Spark env, Python): seeded with numpy `Generator`, versioned schema, writes Parquet
   partitioned by `event_date`.
 - PySpark job (`local[*]` by default): dedupe → sessionise (30-minute inactivity, configurable)
   → step flags per session → daily funnel and conversion by step, segment and market.
   Output: Parquet + manifest.
-- Benchmark: fixed volumes (sizes decided in P6), N repetitions, wall-clock per stage, Spark
+- Benchmark: fixed volumes (sizes decided in P7†), N repetitions, wall-clock per stage, Spark
   config, and machine spec captured automatically. Raw results are stored in
   `docs/evidence/local/`.
 
@@ -142,9 +162,11 @@ processed/events_synthetic/_manifest.json
 ### 7.1 Local development (mode L)
 
 ```text
-make setup → make doctor → make test → make lint
-              (P1+) make replay → make validate → (P4) make transform   [dbt target: local/DuckDB]
-              (P6)  make events-generate → make events-process → make benchmark
+make setup → make doctor → make lint → make test            (P0)
+make baseline-check → make notebook   (or: make check)      (P1)
+make replay                                                 (P3)
+make validate → make transform  [DuckDB: offline checks only] (P2†/P5†)
+make events-generate → make events-process → make benchmark (P7†)
 ```
 
 ### 7.2 Integration run (mode I): only after resource authorisation
@@ -158,10 +180,11 @@ Airflow: trigger superstore_replay for one month, then a backfill; capture run_i
 Power BI Desktop (Windows): refresh against PUBLISH; screenshot + refresh time + row counts
 ```
 
-### 7.3 CI *(planned, P1)*
+### 7.3 CI *(planned, P9)*
 
-GitHub Actions on push/PR: `make setup`, `make lint`, `make test`; later also dbt on DuckDB and a
-Spark smoke job (Temurin 17/21). No cloud secrets are used in the default workflow.
+Comprehensive GitHub Actions on push/PR: `make setup`, `make check` (lint, tests, baseline
+reproducibility, notebook execution), offline dbt/SQL checks, and a Spark smoke job (Temurin
+17/21). No cloud secrets are used in the default workflow.
 
 ## 8. Cloud resource plan (DRAFT, NOT AUTHORISED)
 
@@ -173,7 +196,7 @@ which will not be touched.
 
 | Resource | Configuration | Billing driver |
 |----------|--------------|----------------|
-| S3 bucket (1), owner-chosen globally unique name, region = owner's choice | Block Public Access (all four) on; SSE-S3; versioning on; lifecycle rule: expire non-current versions after 30 days, abort incomplete multipart uploads after 7 days | Storage (source ≈ 15 MB; event volumes set in P6) + requests |
+| S3 bucket (1), owner-chosen globally unique name, region = owner's choice | Block Public Access (all four) on; SSE-S3; versioning on; lifecycle rule: expire non-current versions after 30 days, abort incomplete multipart uploads after 7 days | Storage (source ≈ 15 MB; event volumes set in P7†) + requests |
 | IAM role `ecom-snowflake-s3-read` | Trusted only by the Snowflake integration's IAM user with its external ID; `s3:GetObject`, `s3:GetObjectVersion` on the project prefix; `s3:ListBucket` limited to that prefix | None |
 | IAM policy for the pipeline principal | `s3:PutObject`, `s3:GetObject`, `s3:DeleteObject` on the prefix; `s3:ListBucket` limited to the prefix | None |
 
@@ -190,7 +213,7 @@ Not used: Glue, Lambda, EMR, MWAA, Redshift, KMS customer-managed keys.
 | Roles | `ECOM_LOADER` (RAW write), `ECOM_TRANSFORMER` (dbt), `ECOM_REPORTER` (PUBLISH read only) | None |
 | Users | `ECOM_PIPELINE_SVC` (key-pair, TYPE = SERVICE); BI user with `ECOM_REPORTER` | None |
 
-The setup is delivered as reviewed scripts (`infra/snowflake/*.sql`, `infra/aws/*.json`) in P2/P3
+The setup is delivered as reviewed scripts (`infra/snowflake/*.sql`, `infra/aws/*.json`) in P4†
 and run by the owner or by the agent after explicit approval. Teardown scripts are delivered
 alongside them.
 

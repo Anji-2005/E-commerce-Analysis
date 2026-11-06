@@ -17,3 +17,10 @@ duckdb==1.5.6
 pytest>=9,<10
 moto[s3]>=5.1,<6
 ruff>=0.15,<1
+
+# Notebook execution and charts (Phase 1: notebook must run start to finish headlessly)
+ipykernel>=6.29,<8
+nbclient>=0.10,<1
+nbformat>=5.10,<6
+matplotlib>=3.9,<4
+seaborn==0.13.2

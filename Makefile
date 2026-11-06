@@ -25,7 +25,8 @@ COMPILE := $(UV) pip compile --universal --python-version $(PY_VERSION) \
 PENDING_TARGETS := replay ingest transform validate publish \
                    events-generate events-process benchmark demo
 
-.PHONY: help setup setup-core setup-spark lock doctor test lint $(PENDING_TARGETS)
+.PHONY: help setup setup-core setup-spark lock doctor test lint baseline baseline-check \
+        notebook check $(PENDING_TARGETS)
 
 help: ## List commands and their status
 	@echo "Implemented:"
@@ -50,11 +51,23 @@ lock: ## Re-resolve all lock files under the version-age policy
 doctor: ## Check prerequisites (MODE=local|integration); never prints secrets
 	$(DOCTOR_PY) scripts/doctor.py --mode $(MODE)
 
-test: ## Run local-mode unit tests (integration tests are excluded)
+test: ## Run local-mode tests incl. fixture + offline SQL parity (excludes integration, notebook)
 	$(CORE_PY) -m pytest
 
 lint: ## Ruff lint
-	$(CORE_PY) -m ruff check scripts tests
+	$(CORE_PY) -m ruff check src scripts tests
+
+baseline: ## Regenerate baselines/superstore_baseline.v1.json from the snapshot
+	PYTHONPATH=src $(CORE_PY) -m ecom_analytics.baseline
+
+baseline-check: ## Fail if the committed baseline does not reproduce exactly
+	PYTHONPATH=src $(CORE_PY) -m ecom_analytics.baseline --check
+
+notebook: ## Execute the analysis notebook start to finish, in place (input must stay unchanged)
+	$(CORE_PY) scripts/run_notebook.py
+
+check: lint test baseline-check doctor ## Everything local: lint, tests, baseline reproducibility, doctor
+	$(CORE_PY) -m pytest -m notebook
 
 $(PENDING_TARGETS):
 	@echo "make $@: PENDING - not implemented in this phase (see docs/IMPLEMENTATION_STATUS.md)." >&2

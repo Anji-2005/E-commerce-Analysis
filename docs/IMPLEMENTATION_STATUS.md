@@ -1,6 +1,7 @@
 # Implementation Status
 
-Last updated: 2026-11-07, end of Phase 0. Branch: `feature/platform-foundation`.
+Last updated: 2026-11-07, end of Phase 1. Branch: `feature/platform-foundation` (local only; not
+pushed, not merged).
 
 Status legend: ✅ done (with evidence) · 🟡 in progress · ⏳ not started · ⛔ blocked.
 Mode tags: **L** = local evidence counts · **I** = only integration evidence counts
@@ -8,98 +9,138 @@ Mode tags: **L** = local evidence counts · **I** = only integration evidence co
 
 ## Phase summary
 
-| Phase | Scope | Status | Blocked by |
-|-------|-------|--------|------------|
+Phases 0, 1, 3 and 9 follow the owner's phase sequence. **Rows marked † are my reconstruction**:
+the original phase prompts were not available to me, so their scope and order need the owner's
+confirmation.
+
+| Phase | Scope | Status | Prerequisites |
+|-------|-------|--------|---------------|
 | P0 | Repository inspection, contract, architecture, version matrix, command runner, doctor | ✅ | n/a |
-| P1 | Fixtures, product profiling, replay, local data-health checks, CI workflow | ⏳ | n/a |
-| P2 | S3 bucket + upload of replay batches | ⏳ | B1, B5 |
-| P3 | Snowflake setup, external stage, `COPY INTO RAW`, load audit | ⏳ | B2, B5 |
-| P4 | dbt project: staging → marts, tests, data-health mart (DuckDB local, Snowflake integration) | ⏳ | B2 for the I checks |
-| P5 | Airflow in Docker Compose; replay and events DAGs | ⏳ | B3; B1/B2 for the I checks |
-| P6 | Synthetic events, PySpark processing, Parquet, benchmark | ⏳ | n/a (local); B1/B2 for loading |
-| P7 | Power BI report on Snowflake `PUBLISH`, `make publish` | ⏳ | B2, B4 |
-| P8 | `make demo`, README refresh (incl. DH-10 correction), final evidence review | ⏳ | n/a |
+| P1 | Analytical audit, metric definitions, reproducible baseline, notebook/SQL corrections, fixture tests | ✅ | n/a |
+| P2† | Local data-health checks (`make validate`, local mode) for DH-01…DH-14 | ⏳ | n/a |
+| P3 | Historical replay: monthly batches + manifests (`make replay`) | ⏳ | n/a |
+| P4† | S3 landing and Snowflake RAW load (`make ingest`) | ⏳ | B1, B2, B5 |
+| P5† | dbt models (staging → marts, data-health mart) on Snowflake | ⏳ | B2 for the I checks |
+| P6† | Airflow in Docker Compose: replay/load/dbt DAGs | ⏳ | B3; B1/B2 for the I checks |
+| P7† | Synthetic events, PySpark processing (triggered and monitored by Airflow), Parquet, benchmark | ⏳ | n/a (local); B1–B3 for integration |
+| P8† | Power BI on Snowflake `PUBLISH`, `make publish` | ⏳ | B2, B4 |
+| P9 | Comprehensive CI (GitHub Actions), `make demo`, README refresh (DH-10), final evidence review | ⏳ | n/a |
+
+**Re-sequenced from Phase 0 (no completed work discarded):** replay moved from "P1" to **P3**, CI
+from "P1" to **P9**, and fixtures became Phase 1 fixture tests (done). Local data-health checks
+moved to P2†. Every pending Make target still exits with code 2.
 
 ## P0: Foundation (✅ complete)
 
-### Findings
-- The local folder was **not a git repository**. Its contents match `origin/main@53e9eb7` except
-  for (a) CRLF line endings on README/SQL/CSV, (b) the executable bit on all files and (c) **one
-  genuine local edit**: a comment added to notebook cell 5 (`df.describe()`), with cells 3 and 5
-  re-executed. Git was attached without touching the working tree (`git init` →
-  `fetch` → `reset --mixed origin/main`). The repo-local setting `core.fileMode=false` and the new
-  `.gitattributes` neutralise (a) and (b). The notebook edit is left **uncommitted** for the
-  owner to decide (D2).
-- There is no raw data: the only input is the processed CSV, and the notebook rewrites it in place
-  (cell 9). The contract therefore fingerprints it as an immutable snapshot.
-- Profiling found key and quality issues that change published KPIs: order key, customer key,
-  two inconsistent discount bucketings, and a README retention claim contradicted by the data.
-  These are recorded as data-health register DH-01…DH-10 in the contract.
-- Runtime: macOS arm64, 24 GB RAM, Python 3.14 (system) with uv 0.11.19 supplying 3.12.13, Temurin
-  JDK 21, Docker Desktop CLI 29.5.2 (daemon stopped), AWS CLI 2.34 (unconfigured), no Snowflake
-  or dbt config, GNU Make 3.81, `gh` authenticated.
-- PySpark 4.2.0 warns that pandas ≥ 3 is not fully supported, which confirms that the Spark
-  environment must stay separate (pandas 2.3.3) from core/Airflow (pandas 3.0.5).
+Evidence: [evidence/local/2026-11-07-phase0.md](evidence/local/2026-11-07-phase0.md). The phase
+numbers inside that file are the pre-renumbering ones and are left unedited as a historical record.
+
+| # | Check | Mode | Result |
+|---|-------|------|--------|
+| 0.1 | Feature branch from `origin/main`; nothing pushed or merged | L | ✅ |
+| 0.2 | Source snapshot fingerprint equals the `53e9eb7` blob | L | ✅ |
+| 0.3–0.11 | Docs, locks, Airflow constraints, setup, doctor, tests, lint, pending exit codes, Spark/Java sanity | L | ✅ |
+
+## P1: Analytical baseline and reproducibility (✅ complete)
+
+Evidence: [evidence/local/2026-11-07-phase1.md](evidence/local/2026-11-07-phase1.md). Findings:
+[DATA_AUDIT.md](DATA_AUDIT.md). Definitions: [METRIC_DICTIONARY.md](METRIC_DICTIONARY.md).
+
+### Delivered
+- **Owner's notebook edit preserved:** backed up (copy + patch + `refs/backups/owner-notebook-edit-2026-11-07`;
+  patch verified to rebuild the file byte for byte), committed verbatim as `1f9d418`, and kept
+  word for word in the revised notebook.
+- **Audit:** original notebook executed against a copy. Profile, provenance, and order, customer,
+  product and geographic identity were investigated as hypotheses.
+- **Package `src/ecom_analytics`:** read-only checksum-verified loader, exact fixed-point money,
+  deterministic line key, metric definitions, baseline builder, offline SQL runner.
+- **Baseline artifact:** `baselines/superstore_baseline.v1.json` (source checksum, calculation
+  version 1.0.0, totals, 12 segment views, original values verbatim, reconciliation with reasons).
+- **Notebook:** revised in place; read-only; runs start to finish; byte-stable re-runs.
+- **SQL:** revised in place; validated keys; portable subset; offline parity with Python.
+- **Tests:** 90 default tests + 1 notebook-execution test. A mutation check confirmed they fail
+  when the discount boundary or the order key is broken.
+- **Commands:** `make baseline`, `baseline-check`, `notebook`, `check`.
 
 ### Acceptance checks
 
 | # | Check | Mode | Result | Evidence |
 |---|-------|------|--------|----------|
-| 0.1 | Feature branch created from `origin/main`; nothing pushed, nothing merged | L | ✅ | `git branch -vv`; [evidence](evidence/local/2026-11-07-phase0.md#git) |
-| 0.2 | Original artifacts unchanged (CSV fingerprint equals `53e9eb7` blob) | L | ✅ | `doctor` source-snapshot PASS |
-| 0.3 | Contract, architecture and status docs exist | L | ✅ | `docs/` |
-| 0.4 | All lock files resolve under the version-age policy | L | ✅ | `make lock` |
-| 0.5 | Airflow 3.3.2 + providers resolve against the official constraints | L | ✅ | `uv pip compile -c constraints-3.12.txt` (175 pkgs) |
-| 0.6 | `make setup` builds both environments | L | ✅ | evidence file |
-| 0.7 | `make doctor` passes in local mode and reports integration gaps without printing secrets | L | ✅ | evidence file + `test_integration_mode_never_prints_secret_values` |
-| 0.8 | `make test` passes | L | ✅ | 18 passed |
-| 0.9 | `make lint` passes | L | ✅ | ruff: all checks passed |
-| 0.10 | Pending commands exit non-zero | L | ✅ | `make ingest` → exit 2 |
-| 0.11 | Spark 4.2.0 runs on local Java 21 with Arrow → pandas 2.3.3 | L | ✅ | ad-hoc sanity run (not a test; Spark smoke tests come in P6) |
+| 1.1 | Original input unchanged | L | ✅ | SHA-256 before/after each step; `test_loading_never_modifies_the_snapshot`; runner check |
+| 1.2 | Notebook executes successfully, start to finish | L | ✅ | `make notebook`: 36 code cells, no errors; `test_notebook_executes` |
+| 1.3 | Revised SQL and Python agree on core reference metrics | L (DuckDB, offline) | ✅ | `tests/test_sql_parity.py`: 8 query checks × (fixture, snapshot) = 16 cases |
+| 1.4 | Recommendations reflect verified findings and limits | L | ✅ | Notebook §8; DATA_AUDIT §8 |
+| 1.5 | Source uncertainty documented, not silently corrected | L | ✅ | DATA_AUDIT §2, §10; contract §3 |
+| 1.6 | Provenance traced; raw unavailable; baseline immutable with checksum | L | ✅ | DATA_AUDIT §2 |
+| 1.7 | Record keys defined with limitations | L | ✅ | Contract §3.2; DATA_AUDIT §3.3–4 |
+| 1.8 | Metric dictionary covers all required metrics | L | ✅ | METRIC_DICTIONARY.md |
+| 1.9 | Baseline artifact reproduces byte for byte | L | ✅ | `make baseline-check`; `test_committed_baseline_reproduces_byte_for_byte` |
+| 1.10 | Fixture tests: mixed-sign orders, zero sales, discount boundaries, shared names, duplicate file vs repeated record | L | ✅ | `tests/test_metrics.py` |
+| 1.11 | Original KPIs preserved; corrected metrics explained | L | ✅ | Baseline `original_reported` + `reconciliation_to_original` |
+| 1.12 | Snowflake execution of revised SQL | **I** | ⏳ not attempted (no access) | none; DuckDB parity does **not** count |
+
+### Results (corrected baseline vs original)
+
+| Metric | Original (provisional) | Corrected | Why |
+|--------|------------------------|-----------|-----|
+| Sales | 12,642,905.00 | 12,642,905 | unchanged |
+| Dataset-reported profit | 1,467,457.29 | 1,467,457.29128 | unchanged |
+| Distinct orders | 25,035 | **25,754** | `order_id` reused across distinct transactions |
+| AOV | 505.01 | **490.91** | corrected denominator |
+| Loss rate | 24.46% "orders" | 24.46% **lines**; 24.52% orders | mislabelled line rate |
+| Repeat-customer rate | 91.26% | 91.26% (+ 64.22% within 365 days) | same value; censoring qualified |
+| High-discount group | ≥ 30%: 10,701 lines | > 30%: 10,361 lines | boundary aligned with bands |
 
 ## Planned acceptance checks (later phases)
 
 | Phase | # | Check | Mode |
 |-------|---|-------|------|
-| P1 | 1.1 | Fixtures cover DH-01…DH-09 edge cases | L |
-| P1 | 1.2 | `make replay` produces 48 monthly batches whose row total is 51,290 and whose manifests reproduce byte for byte on rerun | L |
-| P1 | 1.3 | `make validate` (local) emits a result for every DH check | L |
-| P1 | 1.4 | GitHub Actions runs setup, lint and test on a PR | L (CI) |
-| P2 | 2.1 | Batches present in S3 with ETags matching local hashes; a rerun uploads nothing | **I** |
-| P3 | 3.1 | `RAW.SUPERSTORE_ORDER_LINES` row count = 51,290; `LOAD_AUDIT` matches manifests; a reload is idempotent | **I** |
-| P4 | 4.1 | `dbt build --target local` passes on DuckDB | L |
-| P4 | 4.2 | `dbt build --target snowflake` passes; mart totals reconcile to source (sales 12,642,905; profit 1,467,457.29) | **I** |
-| P4 | 4.3 | Order count on the `(order_id, customer_id)` key = 25,753 | L + **I** |
-| P5 | 5.1 | DAGs import without errors in the Airflow 3.3.2 image | L |
-| P5 | 5.2 | `superstore_replay` completes for one month and for a backfill against real S3 + Snowflake | **I** |
-| P6 | 6.1 | Same seed + version → identical event Parquet (hash) | L |
-| P6 | 6.2 | Spark smoke tests pass (`local[2]`) | L |
-| P6 | 6.3 | Benchmark results stored with machine spec and raw timings | L |
-| P6 | 6.4 | Processed events loaded to `EVENTS_SYNTHETIC`; every row has `is_synthetic = true` | **I** |
-| P7 | 7.1 | Power BI Desktop refreshed against `PUBLISH`; totals match Snowflake; Synthetic page shows its banner | **I** (manual, Windows) |
-| P8 | 8.1 | `make demo` runs end to end on a clean clone (local mode) | L |
+| P2† | 2.1 | `make validate` emits a pass/warn/fail result for every DH check, locally | L |
+| P3 | 3.1 | `make replay` produces 48 monthly batches totalling 51,290 lines; manifests reproduce byte for byte; line keys carried through | L |
+| P4† | 4.1 | Batches in S3 with ETags matching manifests; a rerun uploads nothing | **I** |
+| P4† | 4.2 | `RAW` row count 51,290; sales and profit equal the baseline exactly; reload idempotent | **I** |
+| P5† | 5.1 | dbt marts reconcile to `superstore_baseline.v1.json` (totals and segments) | **I** |
+| P5† | 5.2 | Revised SQL runs on Snowflake with the same results as the baseline | **I** |
+| P6† | 6.1 | DAGs import in the Airflow 3.3.2 image | L |
+| P6† | 6.2 | Replay DAG completes for one month and a backfill against real S3 + Snowflake | **I** |
+| P7† | 7.1 | Same seed + version → identical event Parquet | L |
+| P7† | 7.2 | Spark smoke tests pass (`local[2]`) | L |
+| P7† | 7.3 | Airflow triggers the Spark job; a forced failure is retried, surfaced, and leaves no partial output | L (Compose) + **I** |
+| P7† | 7.4 | Benchmark results stored with machine spec and raw timings | L |
+| P8† | 8.1 | Power BI refreshed against `PUBLISH`; totals match the baseline; Synthetic page shows its banner | **I** (manual, Windows) |
+| P9 | 9.1 | CI runs `make check` (incl. notebook), offline dbt/SQL checks and Spark smoke on every PR | L (CI) |
+| P9 | 9.2 | `make demo` runs end to end on a clean clone | L |
 
 ## Blockers
 
+None blocks Phases 2–3. Cloud provisioning and the related decisions stay **pending** until the
+owner authorises them.
+
 | ID | Blocker | Needed by | Owner action |
 |----|---------|-----------|--------------|
-| B1 | No AWS credentials, region or bucket configured | P2 | Provide an account, a profile and a region (contract §8) |
-| B2 | No Snowflake account or service user | P3 | Provide account details and an admin to run the reviewed setup |
-| B3 | Docker daemon not running | P5 | Start Docker Desktop; allocate ≥ 4 GB (8 GB recommended) |
-| B4 | No Windows environment for Power BI Desktop | P7 | Provide a Windows 10/11 machine or VM |
-| B5 | Cloud resource plan not yet authorised | P2/P3 | Review [ARCHITECTURE §8](ARCHITECTURE.md#8-cloud-resource-plan-draft--not-authorised) |
+| B1 | No AWS credentials, region or bucket | P4† | Provide when ready (contract §8) |
+| B2 | No Snowflake account or service user | P4† | Provide when ready |
+| B3 | Docker daemon not running | P6† | Start Docker Desktop (≥ 4 GB, 8 GB recommended) |
+| B4 | No Windows environment for Power BI Desktop | P8† | Provide a Windows 10/11 machine or VM |
+| B5 | Cloud resource plan not authorised | P4† | Review [ARCHITECTURE §8](ARCHITECTURE.md#8-cloud-resource-plan-draft--not-authorised) |
 
 ## Open decisions for the owner
 
 | ID | Decision | Default if no answer |
 |----|----------|---------------------|
-| D1 | Push `feature/platform-foundation` to GitHub? | Not pushed |
-| D2 | Commit the local notebook edit (cell 5 comment + re-run outputs)? | Left uncommitted, untouched |
-| D3 | AWS region (Snowflake account in the same region) | Required before P2 |
-| D4 | Snowflake monthly credit quota for `ECOM_RM` | Required before P3 |
-| D5 | Publish to the Power BI Service (needs a licence) or Desktop only? | Desktop only |
+| D1 | Push the branch to GitHub? | Not pushed |
+| D2 | Keep the owner-edit commit `1f9d418` as a separate commit? | Kept |
+| D3 | AWS region (Snowflake account in the same region) | Pending (cloud) |
+| D4 | Snowflake monthly credit quota | Pending (cloud) |
+| D5 | Power BI Service publishing (needs a licence) | Desktop only |
+| D6 | Confirm or correct the † phase titles against the original phase prompts | † order used |
+| D7 | Licence position before redistributing the data to S3/BI (DATA_AUDIT §2.2) | Pending |
+| D8 | Obtain the upstream Kaggle file to recover `row_id`? (a recorded dataset-version change) | No; current snapshot stays the baseline |
 
 ## Change log
 
-- 2026-11-07: Phase 0 completed: repository inspected, git attached, contract, architecture and
-  status written, environments locked and built, `setup`/`doctor`/`test`/`lint`/`lock` implemented.
+- 2026-11-07: Phase 0 completed.
+- 2026-11-07: Phase sequence realigned (replay → P3, CI → P9). Phase 1 completed: audit, metric
+  dictionary, baseline artifact, corrected notebook and SQL, fixture and parity tests. The order
+  key was revised from the Phase 0 hypothesis `(order_id, customer_id)` to the validated
+  `(order_id, customer_id, order_date)`.

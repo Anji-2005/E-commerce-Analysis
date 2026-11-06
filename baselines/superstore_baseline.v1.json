@@ -1,0 +1,1200 @@
+{
+  "artifact": "superstore_analytical_baseline",
+  "schema_version": 1,
+  "calculation_version": "1.0.0",
+  "source": {
+    "path": "data/processed/superstore_cleaned.csv",
+    "sha256_lf_normalised": "5957bb1427e3d9ba5ba044668091b2ddf61ff1aac4d0f5b4317b9efbfd8e8751",
+    "version": "5957bb1427e3",
+    "rows": 51290
+  },
+  "conventions": {
+    "money": "exact decimal strings (5 dp) from fixed-point sums; currency undocumented",
+    "ratios": "floats rounded to 12 dp; null when the denominator is zero",
+    "line_key": "'<source version>:<1-based data row number>'",
+    "order_key": "(order_id, customer_id, order_date)",
+    "customer_key": "customer_id (market-scoped account; not a verified person)",
+    "region_key": "(market, region)",
+    "state_key": "(country, state)",
+    "discount_bands": [
+      {
+        "label": "0%",
+        "min_discount": 0.0,
+        "max_discount_inclusive": 0.0
+      },
+      {
+        "label": "(0%, 10%]",
+        "min_discount": 0.001,
+        "max_discount_inclusive": 0.1
+      },
+      {
+        "label": "(10%, 20%]",
+        "min_discount": 0.101,
+        "max_discount_inclusive": 0.2
+      },
+      {
+        "label": "(20%, 30%]",
+        "min_discount": 0.201,
+        "max_discount_inclusive": 0.3
+      },
+      {
+        "label": "(30%, 40%]",
+        "min_discount": 0.301,
+        "max_discount_inclusive": 0.4
+      },
+      {
+        "label": "> 40%",
+        "min_discount": 0.401,
+        "max_discount_inclusive": 1.0
+      }
+    ]
+  },
+  "order_header_inconsistencies": {
+    "customer_name": 0,
+    "segment": 0,
+    "market": 0,
+    "region": 0,
+    "country": 0,
+    "state": 0,
+    "city": 0,
+    "ship_date": 0,
+    "ship_mode": 0,
+    "order_priority": 0
+  },
+  "order_key_sensitivity": {
+    "order_id": {
+      "orders": 25035,
+      "aov": 505.009187138007
+    },
+    "order_id+customer_id": {
+      "orders": 25753,
+      "aov": 490.929406282763
+    },
+    "order_id+customer_id+order_date": {
+      "orders": 25754,
+      "aov": 490.910344024229
+    }
+  },
+  "totals": {
+    "lines": 51290,
+    "sales": "12642905.00000",
+    "dataset_reported_profit": "1467457.29128",
+    "aggregate_profit_margin": 0.116069628877,
+    "distinct_orders": 25754,
+    "distinct_order_ids": 25035,
+    "aov": 490.910344024229,
+    "mean_line_discount": 0.14290754533,
+    "loss_making_lines": 12544,
+    "loss_making_line_rate": 0.244570091636,
+    "loss_making_orders": 6314,
+    "loss_making_order_rate": 0.245165799487,
+    "orders_with_any_loss_line": 7676,
+    "distinct_customers": 4873,
+    "repeat_customers": 4447,
+    "one_order_customers": 426,
+    "repeat_customer_rate": 0.912579519803,
+    "orders_per_customer": 5.285040016417,
+    "mean_observed_revenue_per_customer": 2594.480812641084,
+    "repeat_365d_eligible_customers": 4628,
+    "repeat_within_365d_rate": 0.642178046672,
+    "mean_order_to_ship_days": 3.96652947115,
+    "observation_start": "2011-01-01",
+    "observation_end": "2014-12-31"
+  },
+  "segments": {
+    "by_category": [
+      {
+        "category": "Furniture",
+        "lines": 9876,
+        "orders": 8240,
+        "sales": "4110884.00000",
+        "profit": "285204.72380",
+        "profit_margin": 0.069377954669,
+        "loss_lines": 3117,
+        "loss_line_rate": 0.315613608748
+      },
+      {
+        "category": "Office Supplies",
+        "lines": 31273,
+        "orders": 19471,
+        "sales": "3787330.00000",
+        "profit": "518473.83430",
+        "profit_margin": 0.136896925882,
+        "loss_lines": 7003,
+        "loss_line_rate": 0.223931186647
+      },
+      {
+        "category": "Technology",
+        "lines": 10141,
+        "orders": 8430,
+        "sales": "4744691.00000",
+        "profit": "663778.73318",
+        "profit_margin": 0.139899254383,
+        "loss_lines": 2424,
+        "loss_line_rate": 0.239029681491
+      }
+    ],
+    "by_discount_band": [
+      {
+        "discount_band": "0%",
+        "lines": 29009,
+        "orders": 15586,
+        "sales": "6992734.00000",
+        "profit": "1770695.27320",
+        "profit_margin": 0.253219309243,
+        "loss_lines": 0,
+        "loss_line_rate": 0.0
+      },
+      {
+        "discount_band": "(0%, 10%]",
+        "lines": 4679,
+        "orders": 3098,
+        "sales": "1962633.00000",
+        "profit": "338189.26138",
+        "profit_margin": 0.172314060438,
+        "loss_lines": 901,
+        "loss_line_rate": 0.192562513358
+      },
+      {
+        "discount_band": "(10%, 20%]",
+        "lines": 6274,
+        "orders": 4378,
+        "sales": "1757296.00000",
+        "profit": "173254.84340",
+        "profit_margin": 0.098591724672,
+        "loss_lines": 1463,
+        "loss_line_rate": 0.233184571246
+      },
+      {
+        "discount_band": "(20%, 30%]",
+        "lines": 967,
+        "orders": 843,
+        "sales": "382540.00000",
+        "profit": "-21155.61312",
+        "profit_margin": -0.055303009149,
+        "loss_lines": 601,
+        "loss_line_rate": 0.621509824199
+      },
+      {
+        "discount_band": "(30%, 40%]",
+        "lines": 3400,
+        "orders": 2077,
+        "sales": "701367.00000",
+        "profit": "-166115.44870",
+        "profit_margin": -0.236845258902,
+        "loss_lines": 2727,
+        "loss_line_rate": 0.802058823529
+      },
+      {
+        "discount_band": "> 40%",
+        "lines": 6961,
+        "orders": 4107,
+        "sales": "846335.00000",
+        "profit": "-627411.02488",
+        "profit_margin": -0.741327045295,
+        "loss_lines": 6852,
+        "loss_line_rate": 0.984341330269
+      }
+    ],
+    "by_category_discount_band": [
+      {
+        "category": "Furniture",
+        "discount_band": "0%",
+        "lines": 4496,
+        "orders": 3835,
+        "sales": "1925169.00000",
+        "profit": "465612.95640",
+        "profit_margin": 0.241855627428,
+        "loss_lines": 0,
+        "loss_line_rate": 0.0
+      },
+      {
+        "category": "Furniture",
+        "discount_band": "(0%, 10%]",
+        "lines": 1073,
+        "orders": 941,
+        "sales": "675445.00000",
+        "profit": "111361.35330",
+        "profit_margin": 0.164871089874,
+        "loss_lines": 202,
+        "loss_line_rate": 0.18825722274
+      },
+      {
+        "category": "Furniture",
+        "discount_band": "(10%, 20%]",
+        "lines": 1448,
+        "orders": 1273,
+        "sales": "605949.00000",
+        "profit": "27993.15060",
+        "profit_margin": 0.046197205705,
+        "loss_lines": 496,
+        "loss_line_rate": 0.342541436464
+      },
+      {
+        "category": "Furniture",
+        "discount_band": "(20%, 30%]",
+        "lines": 751,
+        "orders": 681,
+        "sales": "314941.00000",
+        "profit": "-19459.62280",
+        "profit_margin": -0.061788153337,
+        "loss_lines": 476,
+        "loss_line_rate": 0.633821571238
+      },
+      {
+        "category": "Furniture",
+        "discount_band": "(30%, 40%]",
+        "lines": 985,
+        "orders": 869,
+        "sales": "311541.00000",
+        "profit": "-79124.72340",
+        "profit_margin": -0.253978524175,
+        "loss_lines": 822,
+        "loss_line_rate": 0.834517766497
+      },
+      {
+        "category": "Furniture",
+        "discount_band": "> 40%",
+        "lines": 1123,
+        "orders": 1000,
+        "sales": "277839.00000",
+        "profit": "-221178.39030",
+        "profit_margin": -0.796066751968,
+        "loss_lines": 1121,
+        "loss_line_rate": 0.9982190561
+      },
+      {
+        "category": "Office Supplies",
+        "discount_band": "0%",
+        "lines": 19209,
+        "orders": 12297,
+        "sales": "2378027.00000",
+        "profit": "608725.28640",
+        "profit_margin": 0.255979131608,
+        "loss_lines": 0,
+        "loss_line_rate": 0.0
+      },
+      {
+        "category": "Office Supplies",
+        "discount_band": "(0%, 10%]",
+        "lines": 2387,
+        "orders": 1740,
+        "sales": "554341.00000",
+        "profit": "88086.70180",
+        "profit_margin": 0.15890345798,
+        "loss_lines": 520,
+        "loss_line_rate": 0.21784666946
+      },
+      {
+        "category": "Office Supplies",
+        "discount_band": "(10%, 20%]",
+        "lines": 3296,
+        "orders": 2451,
+        "sales": "437993.00000",
+        "profit": "59420.49730",
+        "profit_margin": 0.135665404013,
+        "loss_lines": 581,
+        "loss_line_rate": 0.176274271845
+      },
+      {
+        "category": "Office Supplies",
+        "discount_band": "(20%, 30%]",
+        "lines": 98,
+        "orders": 94,
+        "sales": "8734.00000",
+        "profit": "-596.53710",
+        "profit_margin": -0.068300561026,
+        "loss_lines": 60,
+        "loss_line_rate": 0.612244897959
+      },
+      {
+        "category": "Office Supplies",
+        "discount_band": "(30%, 40%]",
+        "lines": 1685,
+        "orders": 1103,
+        "sales": "145145.00000",
+        "profit": "-35454.91600",
+        "profit_margin": -0.244272389679,
+        "loss_lines": 1329,
+        "loss_line_rate": 0.788724035608
+      },
+      {
+        "category": "Office Supplies",
+        "discount_band": "> 40%",
+        "lines": 4598,
+        "orders": 3049,
+        "sales": "263090.00000",
+        "profit": "-201707.19810",
+        "profit_margin": -0.766685157551,
+        "loss_lines": 4513,
+        "loss_line_rate": 0.981513701609
+      },
+      {
+        "category": "Technology",
+        "discount_band": "0%",
+        "lines": 5304,
+        "orders": 4502,
+        "sales": "2689538.00000",
+        "profit": "696357.03040",
+        "profit_margin": 0.258913252164,
+        "loss_lines": 0,
+        "loss_line_rate": 0.0
+      },
+      {
+        "category": "Technology",
+        "discount_band": "(0%, 10%]",
+        "lines": 1219,
+        "orders": 1079,
+        "sales": "732847.00000",
+        "profit": "138741.20628",
+        "profit_margin": 0.189318106344,
+        "loss_lines": 179,
+        "loss_line_rate": 0.146841673503
+      },
+      {
+        "category": "Technology",
+        "discount_band": "(10%, 20%]",
+        "lines": 1530,
+        "orders": 1357,
+        "sales": "713354.00000",
+        "profit": "85841.19550",
+        "profit_margin": 0.120334638202,
+        "loss_lines": 386,
+        "loss_line_rate": 0.252287581699
+      },
+      {
+        "category": "Technology",
+        "discount_band": "(20%, 30%]",
+        "lines": 118,
+        "orders": 105,
+        "sales": "58865.00000",
+        "profit": "-1099.45322",
+        "profit_margin": -0.018677537076,
+        "loss_lines": 65,
+        "loss_line_rate": 0.550847457627
+      },
+      {
+        "category": "Technology",
+        "discount_band": "(30%, 40%]",
+        "lines": 730,
+        "orders": 656,
+        "sales": "244681.00000",
+        "profit": "-51535.80930",
+        "profit_margin": -0.210624483716,
+        "loss_lines": 576,
+        "loss_line_rate": 0.78904109589
+      },
+      {
+        "category": "Technology",
+        "discount_band": "> 40%",
+        "lines": 1240,
+        "orders": 1058,
+        "sales": "305406.00000",
+        "profit": "-204525.43648",
+        "profit_margin": -0.669683753692,
+        "loss_lines": 1218,
+        "loss_line_rate": 0.982258064516
+      }
+    ],
+    "by_market": [
+      {
+        "market": "Africa",
+        "orders": 2289,
+        "customers": 754,
+        "sales": "783776.00000",
+        "profit": "88871.63100",
+        "profit_margin": 0.113389069071,
+        "aov": 342.409785932722,
+        "loss_orders": 497,
+        "loss_order_rate": 0.217125382263
+      },
+      {
+        "market": "Apac",
+        "orders": 5437,
+        "customers": 796,
+        "sales": "3585833.00000",
+        "profit": "436000.04900",
+        "profit_margin": 0.121589613627,
+        "aov": 659.524186132058,
+        "loss_orders": 1558,
+        "loss_order_rate": 0.286555085525
+      },
+      {
+        "market": "Canada",
+        "orders": 205,
+        "customers": 181,
+        "sales": "66932.00000",
+        "profit": "17817.39000",
+        "profit_margin": 0.266201368553,
+        "aov": 326.49756097561,
+        "loss_orders": 0,
+        "loss_order_rate": 0.0
+      },
+      {
+        "market": "Emea",
+        "orders": 2543,
+        "customers": 760,
+        "sales": "806184.00000",
+        "profit": "43897.97100",
+        "profit_margin": 0.054451553243,
+        "aov": 317.020841525757,
+        "loss_orders": 794,
+        "loss_order_rate": 0.31222965002
+      },
+      {
+        "market": "Eu",
+        "orders": 5122,
+        "customers": 795,
+        "sales": "2938139.00000",
+        "profit": "372829.74150",
+        "profit_margin": 0.126893159752,
+        "aov": 573.631198750488,
+        "loss_orders": 1063,
+        "loss_order_rate": 0.207536118704
+      },
+      {
+        "market": "Latam",
+        "orders": 5149,
+        "customers": 794,
+        "sales": "2164687.00000",
+        "profit": "221643.48708",
+        "profit_margin": 0.102390547493,
+        "aov": 420.409205671004,
+        "loss_orders": 1380,
+        "loss_order_rate": 0.268013206448
+      },
+      {
+        "market": "Us",
+        "orders": 5009,
+        "customers": 793,
+        "sales": "2297354.00000",
+        "profit": "286397.02170",
+        "profit_margin": 0.12466386186,
+        "aov": 458.645238570573,
+        "loss_orders": 1022,
+        "loss_order_rate": 0.204032741066
+      }
+    ],
+    "by_market_region": [
+      {
+        "market": "Africa",
+        "region": "Africa",
+        "orders": 2289,
+        "customers": 754,
+        "sales": "783776.00000",
+        "profit": "88871.63100",
+        "profit_margin": 0.113389069071,
+        "aov": 342.409785932722,
+        "loss_orders": 497,
+        "loss_order_rate": 0.217125382263
+      },
+      {
+        "market": "Apac",
+        "region": "Central Asia",
+        "orders": 1026,
+        "customers": 570,
+        "sales": "752839.00000",
+        "profit": "132480.18700",
+        "profit_margin": 0.175974128599,
+        "aov": 733.761208576998,
+        "loss_orders": 141,
+        "loss_order_rate": 0.137426900585
+      },
+      {
+        "market": "Apac",
+        "region": "North Asia",
+        "orders": 1150,
+        "customers": 617,
+        "sales": "848349.00000",
+        "profit": "165578.42100",
+        "profit_margin": 0.19517724545,
+        "aov": 737.694782608696,
+        "loss_orders": 119,
+        "loss_order_rate": 0.10347826087
+      },
+      {
+        "market": "Apac",
+        "region": "Oceania",
+        "orders": 1744,
+        "customers": 705,
+        "sales": "1100207.00000",
+        "profit": "120089.11200",
+        "profit_margin": 0.109151379695,
+        "aov": 630.852637614679,
+        "loss_orders": 497,
+        "loss_order_rate": 0.28497706422
+      },
+      {
+        "market": "Apac",
+        "region": "Southeast Asia",
+        "orders": 1517,
+        "customers": 672,
+        "sales": "884438.00000",
+        "profit": "17852.32900",
+        "profit_margin": 0.020184941172,
+        "aov": 583.017798286091,
+        "loss_orders": 801,
+        "loss_order_rate": 0.528015820699
+      },
+      {
+        "market": "Canada",
+        "region": "Canada",
+        "orders": 205,
+        "customers": 181,
+        "sales": "66932.00000",
+        "profit": "17817.39000",
+        "profit_margin": 0.266201368553,
+        "aov": 326.49756097561,
+        "loss_orders": 0,
+        "loss_order_rate": 0.0
+      },
+      {
+        "market": "Emea",
+        "region": "Emea",
+        "orders": 2543,
+        "customers": 760,
+        "sales": "806184.00000",
+        "profit": "43897.97100",
+        "profit_margin": 0.054451553243,
+        "aov": 317.020841525757,
+        "loss_orders": 794,
+        "loss_order_rate": 0.31222965002
+      },
+      {
+        "market": "Eu",
+        "region": "Central",
+        "orders": 2962,
+        "customers": 777,
+        "sales": "1720582.00000",
+        "profit": "215534.06850",
+        "profit_margin": 0.125268117707,
+        "aov": 580.885212694126,
+        "loss_orders": 534,
+        "loss_order_rate": 0.180283592167
+      },
+      {
+        "market": "Eu",
+        "region": "North",
+        "orders": 1107,
+        "customers": 613,
+        "sales": "625572.00000",
+        "profit": "91779.85500",
+        "profit_margin": 0.146713495809,
+        "aov": 565.105691056911,
+        "loss_orders": 284,
+        "loss_order_rate": 0.256549232159
+      },
+      {
+        "market": "Eu",
+        "region": "South",
+        "orders": 1053,
+        "customers": 564,
+        "sales": "591985.00000",
+        "profit": "65515.81800",
+        "profit_margin": 0.110671415661,
+        "aov": 562.188983855651,
+        "loss_orders": 245,
+        "loss_order_rate": 0.232668566002
+      },
+      {
+        "market": "Latam",
+        "region": "Caribbean",
+        "orders": 856,
+        "customers": 524,
+        "sales": "324281.00000",
+        "profit": "34571.32104",
+        "profit_margin": 0.106609147745,
+        "aov": 378.832943925234,
+        "loss_orders": 221,
+        "loss_order_rate": 0.258177570093
+      },
+      {
+        "market": "Latam",
+        "region": "Central",
+        "orders": 1504,
+        "customers": 671,
+        "sales": "600561.00000",
+        "profit": "56163.55064",
+        "profit_margin": 0.093518477956,
+        "aov": 399.309175531915,
+        "loss_orders": 487,
+        "loss_order_rate": 0.323803191489
+      },
+      {
+        "market": "Latam",
+        "region": "North",
+        "orders": 1329,
+        "customers": 670,
+        "sales": "622620.00000",
+        "profit": "102818.09752",
+        "profit_margin": 0.165137800777,
+        "aov": 468.487584650113,
+        "loss_orders": 153,
+        "loss_order_rate": 0.115124153499
+      },
+      {
+        "market": "Latam",
+        "region": "South",
+        "orders": 1460,
+        "customers": 669,
+        "sales": "617225.00000",
+        "profit": "28090.51788",
+        "profit_margin": 0.045510985265,
+        "aov": 422.756849315069,
+        "loss_orders": 519,
+        "loss_order_rate": 0.355479452055
+      },
+      {
+        "market": "Us",
+        "region": "Central",
+        "orders": 1175,
+        "customers": 629,
+        "sales": "501256.00000",
+        "profit": "39706.36250",
+        "profit_margin": 0.079213740085,
+        "aov": 426.60085106383,
+        "loss_orders": 414,
+        "loss_order_rate": 0.352340425532
+      },
+      {
+        "market": "Us",
+        "region": "East",
+        "orders": 1401,
+        "customers": 674,
+        "sales": "678834.00000",
+        "profit": "91522.78000",
+        "profit_margin": 0.134823506189,
+        "aov": 484.535331905782,
+        "loss_orders": 312,
+        "loss_order_rate": 0.222698072805
+      },
+      {
+        "market": "Us",
+        "region": "South",
+        "orders": 822,
+        "customers": 512,
+        "sales": "391750.00000",
+        "profit": "46749.43030",
+        "profit_margin": 0.119334857179,
+        "aov": 476.581508515815,
+        "loss_orders": 140,
+        "loss_order_rate": 0.170316301703
+      },
+      {
+        "market": "Us",
+        "region": "West",
+        "orders": 1611,
+        "customers": 686,
+        "sales": "725514.00000",
+        "profit": "108418.44890",
+        "profit_margin": 0.14943674264,
+        "aov": 450.35009310987,
+        "loss_orders": 156,
+        "loss_order_rate": 0.096834264432
+      }
+    ],
+    "by_segment": [
+      {
+        "segment": "Consumer",
+        "orders": 13305,
+        "customers": 2509,
+        "sales": "6508141.00000",
+        "profit": "749239.78206",
+        "profit_margin": 0.115123471059,
+        "aov": 489.150018789929,
+        "loss_orders": 3297,
+        "loss_order_rate": 0.247801578354
+      },
+      {
+        "segment": "Corporate",
+        "orders": 7732,
+        "customers": 1457,
+        "sales": "3824808.00000",
+        "profit": "441208.32866",
+        "profit_margin": 0.115354372993,
+        "aov": 494.672529746508,
+        "loss_orders": 1876,
+        "loss_order_rate": 0.242628039317
+      },
+      {
+        "segment": "Home Office",
+        "orders": 4717,
+        "customers": 907,
+        "sales": "2309956.00000",
+        "profit": "277009.18056",
+        "profit_margin": 0.119919678366,
+        "aov": 489.708713165147,
+        "loss_orders": 1141,
+        "loss_order_rate": 0.241891032436
+      }
+    ],
+    "by_order_year": [
+      {
+        "order_year": 2011,
+        "orders": 4516,
+        "customers": 2890,
+        "sales": "2259511.00000",
+        "profit": "248940.81154",
+        "profit_margin": 0.110174640239,
+        "aov": 500.334588131089,
+        "loss_orders": 1126,
+        "loss_order_rate": 0.249335695306
+      },
+      {
+        "order_year": 2012,
+        "orders": 5480,
+        "customers": 3121,
+        "sales": "2677493.00000",
+        "profit": "307415.27910",
+        "profit_margin": 0.114814596752,
+        "aov": 488.593613138686,
+        "loss_orders": 1341,
+        "loss_order_rate": 0.244708029197
+      },
+      {
+        "order_year": 2013,
+        "orders": 6890,
+        "customers": 3591,
+        "sales": "3405860.00000",
+        "profit": "406935.23018",
+        "profit_margin": 0.119480903554,
+        "aov": 494.319303338171,
+        "loss_orders": 1659,
+        "loss_order_rate": 0.240783744557
+      },
+      {
+        "order_year": 2014,
+        "orders": 8868,
+        "customers": 3948,
+        "sales": "4300041.00000",
+        "profit": "504165.97046",
+        "profit_margin": 0.117246782173,
+        "aov": 484.894113667118,
+        "loss_orders": 2188,
+        "loss_order_rate": 0.246729815065
+      }
+    ],
+    "by_ship_mode_days_to_ship": [
+      {
+        "ship_mode": "First Class",
+        "orders": 3847,
+        "min": 1,
+        "mean": 2.189238367559,
+        "max": 3
+      },
+      {
+        "ship_mode": "Same Day",
+        "orders": 1349,
+        "min": 0,
+        "mean": 0.042253521127,
+        "max": 1
+      },
+      {
+        "ship_mode": "Second Class",
+        "orders": 5146,
+        "min": 2,
+        "mean": 3.219976680917,
+        "max": 5
+      },
+      {
+        "ship_mode": "Standard Class",
+        "orders": 15412,
+        "min": 4,
+        "mean": 5.002919802751,
+        "max": 7
+      }
+    ],
+    "discount_above_30pct": {
+      "definition": "discount > 0.30 (bands '(30%, 40%]' and '> 40%')",
+      "lines": 10361,
+      "sales": "1547702.00000",
+      "profit": "-793526.47358",
+      "profit_margin": -0.512712701528
+    },
+    "bottom_10_country_state_by_profit": [
+      {
+        "country": "Turkey",
+        "state": "Istanbul",
+        "orders": 205,
+        "customers": 178,
+        "sales": "31041.00000",
+        "profit": "-29033.70000",
+        "profit_margin": -0.935333913212,
+        "aov": 151.419512195122,
+        "loss_orders": 205,
+        "loss_order_rate": 1.0
+      },
+      {
+        "country": "Nigeria",
+        "state": "Lagos",
+        "orders": 155,
+        "customers": 138,
+        "sales": "17188.00000",
+        "profit": "-25922.51100",
+        "profit_margin": -1.508174947638,
+        "aov": 110.890322580645,
+        "loss_orders": 155,
+        "loss_order_rate": 1.0
+      },
+      {
+        "country": "United States",
+        "state": "Texas",
+        "orders": 487,
+        "customers": 370,
+        "sales": "170187.00000",
+        "profit": "-25729.35630",
+        "profit_margin": -0.151182853567,
+        "aov": 349.459958932238,
+        "loss_orders": 256,
+        "loss_order_rate": 0.525667351129
+      },
+      {
+        "country": "Pakistan",
+        "state": "Punjab",
+        "orders": 90,
+        "customers": 85,
+        "sales": "46067.00000",
+        "profit": "-17700.60000",
+        "profit_margin": -0.384236004081,
+        "aov": 511.855555555556,
+        "loss_orders": 78,
+        "loss_order_rate": 0.866666666667
+      },
+      {
+        "country": "United States",
+        "state": "Ohio",
+        "orders": 236,
+        "customers": 202,
+        "sales": "78253.00000",
+        "profit": "-16971.37660",
+        "profit_margin": -0.216878287094,
+        "aov": 331.580508474576,
+        "loss_orders": 122,
+        "loss_order_rate": 0.516949152542
+      },
+      {
+        "country": "Turkey",
+        "state": "Izmir",
+        "orders": 60,
+        "customers": 59,
+        "sales": "15165.00000",
+        "profit": "-15729.80400",
+        "profit_margin": -1.037243916914,
+        "aov": 252.75,
+        "loss_orders": 60,
+        "loss_order_rate": 1.0
+      },
+      {
+        "country": "United States",
+        "state": "Pennsylvania",
+        "orders": 288,
+        "customers": 257,
+        "sales": "116522.00000",
+        "profit": "-15559.96030",
+        "profit_margin": -0.133536673761,
+        "aov": 404.590277777778,
+        "loss_orders": 156,
+        "loss_order_rate": 0.541666666667
+      },
+      {
+        "country": "Honduras",
+        "state": "Francisco Morazã¡N",
+        "orders": 178,
+        "customers": 160,
+        "sales": "48061.00000",
+        "profit": "-15007.41608",
+        "profit_margin": -0.312257674206,
+        "aov": 270.005617977528,
+        "loss_orders": 152,
+        "loss_order_rate": 0.85393258427
+      },
+      {
+        "country": "Panama",
+        "state": "Panama",
+        "orders": 172,
+        "customers": 159,
+        "sales": "41504.00000",
+        "profit": "-14978.49936",
+        "profit_margin": -0.360892910563,
+        "aov": 241.302325581395,
+        "loss_orders": 145,
+        "loss_order_rate": 0.843023255814
+      },
+      {
+        "country": "Sweden",
+        "state": "Stockholm",
+        "orders": 74,
+        "customers": 72,
+        "sales": "21587.00000",
+        "profit": "-13806.44100",
+        "profit_margin": -0.639572010933,
+        "aov": 291.716216216216,
+        "loss_orders": 73,
+        "loss_order_rate": 0.986486486486
+      }
+    ],
+    "top_10_country_state_by_profit": [
+      {
+        "country": "United Kingdom",
+        "state": "England",
+        "orders": 772,
+        "customers": 505,
+        "sales": "485166.00000",
+        "profit": "99907.73100",
+        "profit_margin": 0.205924840158,
+        "aov": 628.453367875648,
+        "loss_orders": 99,
+        "loss_order_rate": 0.128238341969
+      },
+      {
+        "country": "United States",
+        "state": "California",
+        "orders": 1021,
+        "customers": 577,
+        "sales": "457731.00000",
+        "profit": "76381.38710",
+        "profit_margin": 0.166869596116,
+        "aov": 448.316356513222,
+        "loss_orders": 56,
+        "loss_order_rate": 0.054848188051
+      },
+      {
+        "country": "United States",
+        "state": "New York",
+        "orders": 562,
+        "customers": 415,
+        "sales": "310914.00000",
+        "profit": "74038.54860",
+        "profit_margin": 0.238131922654,
+        "aov": 553.227758007117,
+        "loss_orders": 24,
+        "loss_order_rate": 0.042704626335
+      },
+      {
+        "country": "France",
+        "state": "Ile-De-France",
+        "orders": 502,
+        "customers": 383,
+        "sales": "317818.00000",
+        "profit": "44055.92400",
+        "profit_margin": 0.138619977471,
+        "aov": 633.103585657371,
+        "loss_orders": 57,
+        "loss_order_rate": 0.113545816733
+      },
+      {
+        "country": "Australia",
+        "state": "New South Wales",
+        "orders": 388,
+        "customers": 321,
+        "sales": "270509.00000",
+        "profit": "43695.98400",
+        "profit_margin": 0.161532459179,
+        "aov": 697.188144329897,
+        "loss_orders": 50,
+        "loss_order_rate": 0.128865979381
+      },
+      {
+        "country": "Germany",
+        "state": "North Rhine-Westphalia",
+        "orders": 352,
+        "customers": 293,
+        "sales": "216458.00000",
+        "profit": "42347.87100",
+        "profit_margin": 0.195640128801,
+        "aov": 614.9375,
+        "loss_orders": 18,
+        "loss_order_rate": 0.051136363636
+      },
+      {
+        "country": "El Salvador",
+        "state": "San Salvador",
+        "orders": 307,
+        "customers": 257,
+        "sales": "153648.00000",
+        "profit": "35883.37700",
+        "profit_margin": 0.233542753567,
+        "aov": 500.482084690554,
+        "loss_orders": 0,
+        "loss_order_rate": 0.0
+      },
+      {
+        "country": "United States",
+        "state": "Washington",
+        "orders": 256,
+        "customers": 224,
+        "sales": "138656.00000",
+        "profit": "33402.65170",
+        "profit_margin": 0.240903038455,
+        "aov": 541.625,
+        "loss_orders": 7,
+        "loss_order_rate": 0.02734375
+      },
+      {
+        "country": "United States",
+        "state": "Michigan",
+        "orders": 117,
+        "customers": 106,
+        "sales": "76281.00000",
+        "profit": "24463.18760",
+        "profit_margin": 0.320698307573,
+        "aov": 651.974358974359,
+        "loss_orders": 0,
+        "loss_order_rate": 0.0
+      },
+      {
+        "country": "Brazil",
+        "state": "Sã£O Paulo",
+        "orders": 207,
+        "customers": 178,
+        "sales": "98418.00000",
+        "profit": "21878.02388",
+        "profit_margin": 0.222296976976,
+        "aov": 475.449275362319,
+        "loss_orders": 9,
+        "loss_order_rate": 0.04347826087
+      }
+    ],
+    "retention_by_market": [
+      {
+        "market": "Africa",
+        "customers": 754,
+        "repeat_customer_rate": 0.842175066313,
+        "repeat_365d_eligible_customers": 670,
+        "repeat_within_365d_rate": 0.488059701493
+      },
+      {
+        "market": "Apac",
+        "customers": 796,
+        "repeat_customer_rate": 0.989949748744,
+        "repeat_365d_eligible_customers": 790,
+        "repeat_within_365d_rate": 0.750632911392
+      },
+      {
+        "market": "Canada",
+        "customers": 181,
+        "repeat_customer_rate": 0.116022099448,
+        "repeat_365d_eligible_customers": 128,
+        "repeat_within_365d_rate": 0.046875
+      },
+      {
+        "market": "Emea",
+        "customers": 760,
+        "repeat_customer_rate": 0.860526315789,
+        "repeat_365d_eligible_customers": 687,
+        "repeat_within_365d_rate": 0.494905385735
+      },
+      {
+        "market": "Eu",
+        "customers": 795,
+        "repeat_customer_rate": 0.987421383648,
+        "repeat_365d_eligible_customers": 790,
+        "repeat_within_365d_rate": 0.727848101266
+      },
+      {
+        "market": "Latam",
+        "customers": 794,
+        "repeat_customer_rate": 0.986146095718,
+        "repeat_365d_eligible_customers": 781,
+        "repeat_within_365d_rate": 0.749039692702
+      },
+      {
+        "market": "Us",
+        "customers": 793,
+        "repeat_customer_rate": 0.984867591425,
+        "repeat_365d_eligible_customers": 782,
+        "repeat_within_365d_rate": 0.69820971867
+      }
+    ]
+  },
+  "original_reported": {
+    "source": "notebooks/ecommerce_analysis.ipynb saved outputs, cells 10-12, commit 1f9d418",
+    "status": "provisional - preserved unchanged for comparison; see reconciliation",
+    "values": {
+      "Total Sales": "$12,642,905.00",
+      "Total Profit": "$1,467,457.29",
+      "Profit Margin": "11.61%",
+      "Total Orders": "25,035",
+      "Total Customers": "4,873",
+      "Average Order Value": "$505.01",
+      "Average Discount": "14.29%",
+      "Loss-Making Rows": "12,544",
+      "Loss Order Rate": "24.46%",
+      "Repeat Customers": "4,447",
+      "One-Time Customers": "426",
+      "Repeat Customer Rate": "91.26%",
+      "Average Orders per Customer": "5.28",
+      "Average Customer Sales": "$2,594.48",
+      "Average Customer Profit": "$301.14",
+      "High Discount Summary (30%+) rows": "10701",
+      "High Discount Summary (30%+) sales": "1736615",
+      "High Discount Summary (30%+) profit": "-813212.3229799999",
+      "High Discount Summary (30%+) profit_margin_%": "-46.82743860786645",
+      "Correlation between Discount and Profit": "-0.3165"
+    }
+  },
+  "reconciliation_to_original": [
+    {
+      "metric": "Total Orders",
+      "original": "25,035",
+      "corrected": 25754,
+      "status": "changed",
+      "reason": "Original counted distinct order_id. 659 order_ids are reused by different customers on different dates (distinct transactions); the validated order key is (order_id, customer_id, order_date). See DATA_AUDIT §4."
+    },
+    {
+      "metric": "Average Order Value",
+      "original": "$505.01",
+      "corrected": 490.910344024229,
+      "status": "changed",
+      "reason": "Same sales divided by the corrected order count."
+    },
+    {
+      "metric": "Loss Order Rate",
+      "original": "24.46%",
+      "corrected": {
+        "loss_making_line_rate": 0.244570091636,
+        "loss_making_order_rate": 0.245165799487
+      },
+      "status": "relabelled",
+      "reason": "Original value is loss-making LINES / lines (12,544 / 51,290), not orders. Order-level rate is computed after summing profit per validated order key."
+    },
+    {
+      "metric": "Repeat Customer Rate",
+      "original": "91.26%",
+      "corrected": 0.912579519803,
+      "status": "unchanged value, qualified",
+      "reason": "Same value with customer_id as key. It is censored by a 4-year window; the 365-day repeat rate for eligible customers is reported alongside."
+    },
+    {
+      "metric": "Average Orders per Customer",
+      "original": "5.28",
+      "corrected": 5.285040016417,
+      "status": "changed (rounding-level)",
+      "reason": "Uses the validated order key (one same-customer order_id spans two dates)."
+    },
+    {
+      "metric": "Average Customer Sales",
+      "original": "$2,594.48",
+      "corrected": 2594.480812641084,
+      "status": "relabelled",
+      "reason": "Historical sales per market-scoped customer account in the window; not CLV."
+    },
+    {
+      "metric": "High Discount Summary (30%+)",
+      "original": "rows 10701 (discount >= 0.30)",
+      "corrected": {
+        "lines_discount_gt_30pct": 10361,
+        "lines_discount_ge_30pct_reproduced": 10701
+      },
+      "status": "boundary aligned",
+      "reason": "Original used >= 0.30 while its own bands put 0.30 in '21-30%'. Canonical bands are upper-inclusive, so the high-discount group is discount > 0.30."
+    },
+    {
+      "metric": "Correlation between Discount and Profit",
+      "original": "-0.3165",
+      "corrected": -0.316490171827,
+      "status": "unchanged value, qualified",
+      "reason": "Line-level Pearson correlation; sensitive to outliers and not causal."
+    }
+  ]
+}

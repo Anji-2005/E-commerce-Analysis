@@ -46,3 +46,6 @@ evidence/tmp/
 Thumbs.db
 .idea/
 .vscode/
+
+# --- Local, recoverable backups of owner work (never committed) ---
+backups/
