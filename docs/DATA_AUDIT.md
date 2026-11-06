@@ -130,8 +130,9 @@ The one exception under (`order_id`, `customer_id`) is `ES-2014-1903302` / `DG-1
 (Vienna): lines dated 2014-04-28 and 2014-08-13, shipped 2014-05-02 and 2014-08-17, with priorities
 Medium and High. An order has one order date, so these are treated as two orders.
 
-**Decision:** order key = (`order_id`, `customer_id`, `order_date`). Status: **validated by internal
-consistency; not confirmed by source documentation.** Third-party descriptions call `Order ID` an
+**Decision:** (`order_id`, `customer_id`, `order_date`) is the **selected analytical order key**,
+supported by observed consistency. The source's own order semantics remain uncertain: it is not
+confirmed by source documentation. Third-party descriptions call `Order ID` an
 order identifier, which the reuse contradicts. *Residual risk:* two genuinely different orders
 sharing all three fields would be merged, and that cannot be detected. The checks run on every
 build (`header_inconsistencies`), and every run so far found 0 inconsistencies.
@@ -149,7 +150,9 @@ build (`header_inconsistencies`), and every run so far found 0 inconsistencies.
 **Interpretation:** the dataset looks like one roster of 795 names copied into each market with
 market-specific ids. That is consistent with a generated sample dataset, but not proof.
 
-**Decision:** customer key = `customer_id`, defined as a **market-scoped customer account**.
+**Decision:** customer key = `customer_id`, an **observed customer account**, not a proven
+individual person. Market consistency was checked before calling it market-level: each of the
+4,873 ids occurs in exactly one market (0 exceptions).
 **Unresolved limitation:** whether ids sharing a name are the same person cannot be determined, so
 person-level metrics (cross-market customers, true unique customers) are **not computed**. Merging
 by name, as the original SQL did, would be an assumption the data cannot support.
@@ -181,7 +184,7 @@ by name, as the original SQL did, would be an assumption the data cannot support
 | # | Lead | Verified? | Finding | Resolution |
 |---|------|-----------|---------|------------|
 | 1 | Loss-making rows counted but labelled orders | **Yes** | "Loss Order Rate 24.46%" = 12,544 loss lines / 51,290 lines | Renamed *loss-making line rate*; new *loss-making order rate* 24.52% on validated orders |
-| 2 | 91.26% repeat vs one-time-buyer narrative | **Yes** | 91.26% is reproduced with `customer_id`. The narrative is not supported overall; one-time buyers are concentrated in Canada (repeat 11.6%) | Recommendations rewritten; 365-day repeat rate (64.2%) added for censoring |
+| 2 | 91.26% repeat vs one-time-buyer narrative | **Yes** | 91.26% is reproduced with `customer_id`. The narrative is not supported overall. The lowest observed rate is Canada (2011–2014: 21 of 181 accounts, 11.6%), a small group with no discounts at all; that alone does not establish poor retention | Recommendations rewritten; 365-day repeat rate (64.2%) added for censoring |
 | 3 | Historical sales labelled CLV | **Yes** | Cell 11 §10 sets `customer_lifetime_value = total_sales` | Renamed *observed customer revenue* |
 | 4 | SQL groups customers by name | **Yes** | Query 3 merges up to 7 market accounts per name (795 names cover 4,873 ids) | Grouped by `customer_id`; name and market shown as labels |
 | 5 | Python and SQL use different discount fields | **Yes** | SQL used upstream `discount_bin` (`0-5%`, `5-10%`, `10-20%`, `20-30%`, `30%+`); Python used notebook `discount_band` (`0%`, `1-10%`…`40%+`). Both are upper-inclusive but bucket differently (`0-5%` = 0% + 0.2%). The SQL also sorted the text labels, which put `5-10%` last. The notebook's "30%+" filter used `>=`, against its own bands | One canonical band set in Python and SQL, with explicit ordering |
@@ -206,10 +209,10 @@ by name, as the original SQL did, would be an assumption the data cannot support
 | Artifact | Original | Now |
 |----------|----------|-----|
 | Reusable logic | Inline pandas in notebook cells | `src/ecom_analytics/` (`source`, `metrics`, `baseline`, `offline_sql`), covered by fixture tests |
-| Notebook | Writes its input; prose in code; keys as above | Read-only; markdown prose; validated keys; original vs corrected KPI table; runs start to finish via `make notebook` (36 code cells, byte-stable re-runs) |
+| Notebook | Writes its input; prose in code; keys as above | Read-only; markdown prose; selected keys; original vs corrected KPI table; runs start to finish via `make notebook` (36 code cells, byte-stable re-runs) |
 | Owner's edit (`1f9d418`) | (1) comment on `df.describe()`; (2) cell 15 converted from code to markdown, which fixes the `SyntaxError`; (3) execution counts of cells 3 and 5 cleared | (1) kept verbatim; (2) kept: all prose is in markdown cells, and the recommendation text was rewritten from verified findings (the owner's original wording is in git); (3) superseded by re-execution |
 | Charts | 14 charts | All 14 kept, re-keyed (customer id, market/region, country/state, canonical bands) |
-| SQL | 6 queries, name-keyed customers, `discount_bin`, region-only | 2 views + 8 named queries; validated keys; safe division; deterministic ordering; parity-tested offline |
+| SQL | 6 queries, name-keyed customers, `discount_bin`, region-only | 2 views + 8 named queries; selected keys; safe division; deterministic ordering; parity-tested offline |
 | Originals | git `53e9eb7` (notebook, SQL), `1f9d418` (owner's notebook edit) | Recoverable from git and from `backups/` (local, untracked) |
 
 ## 10. Remaining uncertainties

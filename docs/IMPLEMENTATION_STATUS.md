@@ -62,7 +62,7 @@ Evidence: [evidence/local/2026-11-07-phase1.md](evidence/local/2026-11-07-phase1
 - **Baseline artifact:** `baselines/superstore_baseline.v1.json` (source checksum, calculation
   version 1.0.0, totals, 12 segment views, original values verbatim, reconciliation with reasons).
 - **Notebook:** revised in place; read-only; runs start to finish; byte-stable re-runs.
-- **SQL:** revised in place; validated keys; portable subset; offline parity with Python.
+- **SQL:** revised in place; selected analytical keys; portable subset; offline parity with Python.
 - **Tests:** 90 default tests + 1 notebook-execution test. A mutation check confirmed they fail
   when the discount boundary or the order key is broken.
 - **Commands:** `make baseline`, `baseline-check`, `notebook`, `check`.

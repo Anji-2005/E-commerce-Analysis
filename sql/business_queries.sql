@@ -62,7 +62,8 @@ FROM superstore_cleaned;
 
 
 -- name: view_orders
--- One row per validated order key (order_id, customer_id, order_date).
+-- One row per selected analytical order key (order_id, customer_id, order_date),
+-- supported by observed attribute consistency; source semantics uncertain.
 -- order_id alone is NOT an order key: 659 ids are reused across customers.
 -- Header attributes are constant within this key on the snapshot
 -- (DATA_AUDIT §4); MIN() is a deterministic pick, not a repair.
@@ -140,7 +141,7 @@ ORDER BY sales DESC, category;
 
 -- name: top_customers_by_sales
 -- 3. Top 10 customers by observed revenue. Grouped by customer_id (a
--- market-scoped account); customer_name is a label, not a key - the
+-- observed account, each in exactly one market); customer_name is a label, not a key - the
 -- original query grouped by name and merged up to 7 accounts per name.
 SELECT
     customer_id,

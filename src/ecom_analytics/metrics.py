@@ -107,7 +107,7 @@ def build_orders(lines: pd.DataFrame) -> pd.DataFrame:
 def build_customers(
     orders: pd.DataFrame, observation_end: pd.Timestamp | None = None
 ) -> pd.DataFrame:
-    """One row per customer_id (a market-scoped customer account; see DATA_AUDIT §5)."""
+    """One row per customer_id: an observed account, each in exactly one market (DATA_AUDIT §5)."""
     end = orders["order_date"].max() if observation_end is None else observation_end
     o = orders.sort_values(["customer_id", "order_date", "order_key"])
     g = o.groupby("customer_id", sort=True)

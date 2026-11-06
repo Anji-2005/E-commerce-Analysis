@@ -1,7 +1,7 @@
 """Fixture tests for metric definitions (docs/METRIC_DICTIONARY.md).
 
 Expected values below are computed by hand from tests/fixtures/order_lines_edge_cases.csv,
-not from the code under test. Fixture layout (validated order key = id|customer|date):
+not from the code under test. Fixture layout (selected order key = id|customer|date):
 
   O1 US-2014-100001 AA-100014 2014-01-10  +50 / -20      mixed signs, order profit +30
   O2 US-2014-100002 AA-100014 2014-03-01  +10 / -30      mixed signs, order profit -20

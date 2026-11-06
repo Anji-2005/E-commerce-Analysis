@@ -82,12 +82,12 @@ hypothesis; Phase 1 replaced it.
 | Entity | Key | Status and evidence | Known limitation |
 |--------|-----|---------------------|------------------|
 | Line | `line_key` = `<source version>:<row number>` | Deterministic, tied to the immutable file. The genuine key `row_id` was dropped upstream | Not a business id; changes if the file is re-exported |
-| Order | (`order_id`, `customer_id`, `order_date`) → 25,754 | **Validated by internal consistency**: all 10 non-key order attributes are constant within the key; `order_id` alone is inconsistent for 659 ids | Not confirmed by source docs; the reuse mechanism is unknown |
-| Customer | `customer_id` = market-scoped account → 4,873 | Each id has 1 name, 1 market, 1 segment. 795 names × 5–7 ids each | **Person identity undeterminable**; no person-level metrics |
+| Order | (`order_id`, `customer_id`, `order_date`) → 25,754 | **Selected analytical key, supported by observed consistency**: all 10 non-key order attributes are constant within the key; `order_id` alone is inconsistent for 659 ids | Not confirmed by source docs; the reuse mechanism is unknown |
+| Customer | `customer_id` = observed customer account → 4,873 | Market consistency checked: each id has exactly 1 market (and 1 name, 1 segment), so accounts are market-level. 795 names × 5–7 ids each | **Person identity undeterminable**; no person-level metrics |
 | Product | (none in Phase 1) | 457 `product_id`s carry more than one name | Analysis at category/sub-category level only |
 | Geography | (`market`, `region`); (`country`, `state`); (`country`, `state`, `city`) | Region and state names repeat across markets and countries | Two countries span markets |
 
-Consequences: order counts and AOV use the validated key (25,754 orders vs the original 25,035;
+Consequences: order counts and AOV use the selected key (25,754 orders vs the original 25,035;
 AOV 490.91 vs 505.01). Rankings group by `customer_id`; regional tables by (`market`, `region`).
 
 ### 3.3 Data-health register (initial)
@@ -96,12 +96,12 @@ Each item becomes an automated check whose result lands in the data-health mart 
 
 | ID | Finding (measured on snapshot) | Treatment (Phase 1 status) |
 |----|-------------------------------|---------------------------|
-| DH-01 | `order_id` reused by 659 ids across customers and dates (660 ids map to more than one validated order) | Validated order key; reuse counted by SQL `order_id_reuse` ✅ |
+| DH-01 | `order_id` reused by 659 ids across customers and dates (660 ids map to more than one selected-key order) | Validated order key; reuse counted by SQL `order_id_reuse` ✅ |
 | DH-02 | 38 repeated `(order_id, product_id)` lines; 0 exact duplicate rows | All kept; repeated records vs duplicate loads distinguished ✅ |
 | DH-03 | Inconsistent discount buckets: upstream `discount_bin`, notebook `discount_band`, notebook `>= 0.30` filter | One canonical band set in Python + SQL ✅ |
 | DH-04 | 1 row with `sales = 0` | Null-safe margins; included in totals ✅ |
 | DH-05 | `sales` integers (upstream rounding unknown); `profit` ≤ 5 dp | Documented; exact fixed-point sums ✅ |
-| DH-06 | 1 `(order_id, customer_id)` with two order dates | Two orders under the validated key ✅ |
+| DH-06 | 1 `(order_id, customer_id)` with two order dates | Two orders under the selected key ✅ |
 | DH-07 | Mojibake in 156 rows (`product_name`, `city`, `state`) | Reported, not repaired (open) |
 | DH-08 | Constant column `column` (= 1; Tableau "number of records") | Ignored by the loader ✅; dropped in staging (later) |
 | DH-09 | Title-case market codes | Kept; normalisation in staging (later) |

@@ -19,8 +19,8 @@ baseline (`make baseline`) and recording the change in the change log at the end
 | Money precision | `sales` is an integer in the snapshot (rounded upstream; original decimals are unrecoverable). `profit` has ≤ 5 dp. Sums are exact fixed-point (`*_e5` = units of 0.00001) in Python and `DECIMAL(18,5)` in SQL. |
 | Ratios | Ratio of sums, never a mean of row-level ratios. A zero denominator gives **null** (Python `None`/`NaN`, SQL `NULLIF`), never 0 and never ±∞. |
 | Line | One row of the snapshot. Key `line_key` = `<source version>:<row number>` (see DATA_AUDIT §3.3). |
-| Order | Validated order key **(`order_id`, `customer_id`, `order_date`)**. `order_id` alone is not an order key. |
-| Customer | `customer_id`: a **market-scoped customer account**. It is not a verified person, and names are never keys. |
+| Order | Selected analytical order key **(`order_id`, `customer_id`, `order_date`)**, supported by observed consistency; the source's own order semantics remain uncertain. `order_id` alone is not used as an order key. |
+| Customer | `customer_id`: an **observed customer account**, not a proven individual person. Each id appears in exactly one market (checked: 0 of 4,873 span markets), so results are per market-level account. Names are never keys. |
 | Geography | Market: `market`. Region: (`market`, `region`). State: (`country`, `state`). City: (`country`, `state`, `city`). |
 | Filters | None. All 51,290 lines are included, including the zero-sales line and identical repeated lines. |
 
@@ -47,9 +47,9 @@ baseline (`make baseline`) and recording the change in the change log at the end
 - **Baseline:** 0.116069628877 (11.61%).
 
 ### Distinct orders
-- **Definition:** count of distinct validated order keys (`order_id`, `customer_id`, `order_date`).
+- **Definition:** count of distinct selected order keys (`order_id`, `customer_id`, `order_date`).
 - **Grain:** order. **Filters:** none.
-- **Sensitivity:** 25,035 using `order_id` only; 25,753 using (`order_id`, `customer_id`); **25,754** using the validated key.
+- **Sensitivity:** 25,035 using `order_id` only; 25,753 using (`order_id`, `customer_id`); **25,754** using the selected key.
 - **Baseline:** 25,754.
 
 ### Average order value (AOV)
@@ -84,7 +84,7 @@ baseline (`make baseline`) and recording the change in the change log at the end
 - **Baseline:** 4,447 / 4,873 = 0.912579519803.
 
 ### Repeat within 365 days *(supplementary)*
-- **Definition:** among accounts whose first order date + 365 days ≤ window end ("eligible"), the share with ≥ 2 distinct orders dated ≤ first order date + 365 days. The first order counts, so a second distinct order on the same day qualifies.
+- **Definition:** among *eligible* accounts, the share with ≥ 2 distinct orders dated ≤ first order date + 365 days. Eligible means first order date + 365 days ≤ window end, i.e. first order on or before **2013-12-31**, so the full follow-up period is observed. Accounts without a full 365-day follow-up (245, first seen in 2014) are **excluded**, not counted as non-repeaters. The first order counts, so a second distinct order on the same day qualifies.
 - **Denominator:** eligible accounts (4,628). **Zero handling:** null if no account is eligible.
 - **Baseline:** 0.642178046672.
 
@@ -133,4 +133,4 @@ substitute for Snowflake, and these runs are not Snowflake evidence. Known diale
 
 | Version | Date | Change |
 |---------|------|--------|
-| 1.0.0 | 2026-11-07 | First definitions: validated order key, customer-account key, geographic keys, canonical discount bands, exact money, safe division |
+| 1.0.0 | 2026-11-07 | First definitions: selected analytical order key, customer-account key, geographic keys, canonical discount bands, exact money, safe division |
